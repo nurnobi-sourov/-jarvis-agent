@@ -1,0 +1,31 @@
+services:
+  jarvis:
+    build: .
+    container_name: jarvis
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "8000"
+    volumes:
+      - jarvis-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"   # only Caddy (same machine) talks to it directly
+  caddy:
+    image: caddy:2-alpine
+    container_name: jarvis-caddy
+    restart: unless-stopped
+    depends_on: [jarvis]
+    environment:
+      JARVIS_DOMAIN: ${JARVIS_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  jarvis-data:
+  caddy-data:
+  caddy-config:

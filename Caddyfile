@@ -1,0 +1,3 @@
+{$JARVIS_DOMAIN} {
+	reverse_proxy jarvis:8000
+}

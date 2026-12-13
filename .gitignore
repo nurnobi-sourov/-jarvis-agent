@@ -1,0 +1,22 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+# Local data (database, second-brain notes, chat history)
+data/
+*.db
+*.sqlite3
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+# Node (if you add tooling later)
+node_modules/
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

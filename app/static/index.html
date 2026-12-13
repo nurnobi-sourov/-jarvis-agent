@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis — Personal Dashboard</title>
+<style>
+  :root{--bg:#0b1020;--card:#151b31;--card2:#1b2340;--text:#e8ecf8;--muted:#9aa6c7;--accent:#4cc9f0;--accent2:#7b61ff;--ok:#2ee6a8;--warn:#ffb454;--danger:#ff6b81;--border:#26305a}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1d2a5e 0,var(--bg) 55%);color:var(--text);min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:16px 20px;flex-wrap:wrap;max-width:1280px;margin:auto}
+  .logo{width:42px;height:42px;border-radius:50%;background:conic-gradient(from 0deg,var(--accent),var(--accent2),var(--accent));display:grid;place-items:center;font-weight:800;color:#08101f;box-shadow:0 0 24px #4cc9f066}
+  h1{font-size:20px;margin:0} .sub{color:var(--muted);font-size:13px}
+  .spacer{flex:1} button{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#08101f;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border);font-weight:600}
+  button:disabled{opacity:.55;cursor:wait}
+  main{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;padding:0 20px 24px;max-width:1280px;margin:auto}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .card h2{margin:0 0 12px;font-size:16px}
+  /* voice orb */
+  #voiceCard{text-align:center}
+  #orb{width:132px;height:132px;margin:8px auto;border-radius:50%;cursor:pointer;border:0;
+    background:radial-gradient(circle at 35% 35%,#bdefff,var(--accent) 38%,var(--accent2) 78%,#2a1a6e);
+    box-shadow:0 0 42px #4cc9f055, inset 0 0 32px #ffffff44;transition:transform .15s, box-shadow .3s}
+  #orb:hover{transform:scale(1.04)}
+  #orb.listening{animation:pulse 1.6s ease-in-out infinite}
+  #orb.speaking{animation:pulse .55s ease-in-out infinite;box-shadow:0 0 64px #7b61ff88, inset 0 0 32px #ffffff66}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+  #voiceStatus{color:var(--muted);font-size:14px;min-height:20px}
+  #transcript{text-align:left;max-height:150px;overflow-y:auto;font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:8px}
+  #transcript b{color:var(--accent)}
+  .langRow{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  .langRow button{padding:6px 14px;border-radius:999px}
+  .langRow button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#08101f;border:0}
+  #chat{display:flex;flex-direction:column;height:56vh}
+  #messages{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+  .msg{max-width:88%;padding:10px 13px;border-radius:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;font-size:14.5px}
+  .msg.user{align-self:flex-end;background:linear-gradient(135deg,#23408a,#3a2a7a)}
+  .msg.assistant{align-self:flex-start;background:var(--card2);border:1px solid var(--border)}
+  .msg .meta{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
+  .row{display:flex;gap:8px;margin-top:12px}
+  input,select,textarea{background:#0d1330;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14.5px;width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+  .todo{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #202a4d}
+  .todo span{flex:1} .todo.done span{text-decoration:line-through;color:var(--muted)}
+  .todo button{padding:4px 10px;border-radius:8px}
+  .news-item{padding:9px 4px;border-bottom:1px solid #202a4d}
+  .news-item a{color:var(--text);text-decoration:none;font-weight:600;font-size:14px;line-height:1.4}
+  .news-item a:hover{color:var(--accent)} .news-item .src{color:var(--accent);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+  .news-item p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{padding:6px 12px;border-radius:999px}
+  .tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#08101f;border:0}
+  label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .badge.ok{background:#0d3b2c;color:var(--ok)} .badge.warn{background:#3d2c0d;color:var(--warn)}
+  .hint{color:var(--muted);font-size:13px;line-height:1.55}
+  #login{position:fixed;inset:0;background:#070b18ee;display:grid;place-items:center;z-index:10}
+  #login .box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:28px;width:min(360px,92vw);text-align:center}
+  .hidden{display:none!important} .err{color:var(--danger);font-size:13.5px;min-height:18px}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  #notesView{white-space:pre-wrap;font-size:13.5px;color:var(--muted);max-height:180px;overflow-y:auto;line-height:1.55}
+</style>
+</head>
+<body>
+<div id="login" class="hidden">
+  <div class="box">
+    <div class="logo" style="margin:0 auto 12px">J</div>
+    <h1>Welcome back, Boss</h1>
+    <p class="hint">Enter your dashboard password to talk to Jarvis.</p>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    <p class="err" id="loginErr"></p>
+    <button id="loginBtn" style="width:100%">Unlock Jarvis</button>
+  </div>
+</div>
+
+<header>
+  <div class="logo">J</div>
+  <div><h1>Jarvis</h1><div class="sub" id="clock">Your personal agent</div></div>
+  <div class="spacer"></div>
+  <span id="keyBadge" class="badge warn">checking…</span>
+  <button class="ghost" id="logoutBtn">Log out</button>
+</header>
+
+<main>
+  <div class="stack">
+    <section class="card" id="voiceCard">
+      <h2>🎙️ Talk to Jarvis</h2>
+      <button id="orb" title="Tap to talk / tap to stop" aria-label="Talk to Jarvis"></button>
+      <div id="voiceStatus">Tap the orb and speak — Bengali or English. You can interrupt Jarvis anytime.</div>
+      <div class="langRow" id="langRow">
+        <button data-lang="auto" class="ghost">Auto</button>
+        <button data-lang="bn" class="ghost">বাংলা</button>
+        <button data-lang="en" class="ghost">English</button>
+      </div>
+      <div id="transcript"></div>
+    </section>
+
+    <section class="card" id="chat">
+      <h2>💬 Give Jarvis a task (text)</h2>
+      <div id="messages"></div>
+      <form class="row" id="chatForm">
+        <input id="chatInput" placeholder='Try: "আজকের বাংলাদেশের খবর বলো" or "Add todo: buy rice"' autocomplete="off">
+        <button id="sendBtn" type="submit">Send</button>
+      </form>
+      <p class="hint">Jarvis can manage to-dos, fetch news, read web pages, and save notes.
+        <a href="#" id="clearChat" style="color:var(--muted)">Clear chat</a></p>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>✅ To-do list</h2>
+      <div id="todos"></div>
+      <form class="row" id="todoForm">
+        <input id="todoInput" placeholder="New to-do…" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>📰 News</h2>
+      <div class="tabs">
+        <button data-cat="bangladesh" class="ghost">Bangladesh</button>
+        <button data-cat="world" class="ghost">World</button>
+        <button data-cat="all" class="ghost active">All</button>
+        <div class="spacer"></div>
+        <button class="ghost" id="newsRefresh">↻</button>
+      </div>
+      <div id="news"><p class="hint">Loading headlines…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>🧠 Second brain (notes)</h2>
+      <div id="notesView" class="hint">Loading…</div>
+      <form class="row" id="noteForm">
+        <input id="noteInput" placeholder="Remember this…" autocomplete="off">
+        <button type="submit">Save</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>⚙️ AI Settings</h2>
+      <p class="hint" id="keyHint"></p>
+      <label>Language / ভাষা</label>
+      <select id="language">
+        <option value="auto">Auto — match my language</option>
+        <option value="bn">বাংলা (Bengali)</option>
+        <option value="en">English</option>
+      </select>
+      <label>Voice (Gemini Live)</label>
+      <input id="voiceName" list="voiceList" placeholder="Kore">
+      <datalist id="voiceList"></datalist>
+      <label>Live model</label>
+      <input id="liveModel" placeholder="gemini-4-live">
+      <label>Text provider</label>
+      <select id="provider"></select>
+      <label>Base URL</label>
+      <input id="baseUrl" placeholder="https://generativelanguage.googleapis.com/v1beta/openai">
+      <label>Text model</label>
+      <input id="model" placeholder="gemini-3.8-flash">
+      <div class="row"><button id="saveSettings">Save settings</button></div>
+      <p class="hint">API keys are <b>never</b> typed here. They live only in the server's
+        <code>GEMINI_API_KEY</code> / <code>LLM_API_KEY</code> environment variables.
+        Language and voice changes apply to the next voice session.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let presets = {}, newsCat = "all", currentSettings = {};
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  if (r.status === 401) { showLogin(); throw new Error("login required"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || ("HTTP " + r.status));
+  return data;
+}
+function showLogin(){ $("#login").classList.remove("hidden"); $("#pw").focus(); }
+function hideLogin(){ $("#login").classList.add("hidden"); }
+
+async function login(){
+  $("#loginErr").textContent = "";
+  try {
+    await api("/api/login", {method:"POST", body: JSON.stringify({password: $("#pw").value})});
+    $("#pw").value = ""; hideLogin(); init();
+  } catch(e){ $("#loginErr").textContent = e.message; }
+}
+$("#loginBtn").onclick = login;
+$("#pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+$("#logoutBtn").onclick = async () => { stopVoice(); await fetch("/api/logout", {method:"POST"}); showLogin(); };
+
+/* ---------- text chat ---------- */
+function addMsg(role, content, meta=""){
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.innerHTML = esc(content) + (meta ? `<span class="meta">${esc(meta)}</span>` : "");
+  $("#messages").appendChild(div);
+  $("#messages").scrollTop = $("#messages").scrollHeight;
+  return div;
+}
+async function loadMessages(){
+  const {messages} = await api("/api/messages");
+  $("#messages").innerHTML = "";
+  if (!messages.length) addMsg("assistant", "আসসালামু আলাইকুম, Boss. আমি Jarvis. Give me a task — news, to-do, or anything else.");
+  messages.forEach(m => addMsg(m.role, m.content));
+}
+$("#chatForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#chatInput").value.trim(); if (!text) return;
+  $("#chatInput").value = ""; addMsg("user", text);
+  const thinking = addMsg("assistant", "Thinking…");
+  $("#sendBtn").disabled = true;
+  try {
+    const r = await api("/api/chat", {method:"POST", body: JSON.stringify({message: text})});
+    thinking.innerHTML = esc(r.reply) +
+      (r.tools_used?.length ? `<span class="meta">tools used: ${esc(r.tools_used.join(", "))}</span>` : "");
+  } catch(err){ thinking.textContent = "Error: " + err.message; }
+  $("#sendBtn").disabled = false;
+  $("#messages").scrollTop = $("#messages").scrollHeight;
+  loadTodos(); loadNotes();
+};
+$("#clearChat").onclick = async e => { e.preventDefault(); await api("/api/messages/clear", {method:"POST"}); loadMessages(); };
+
+/* ---------- to-dos ---------- */
+async function loadTodos(){
+  const {todos} = await api("/api/todos");
+  $("#todos").innerHTML = todos.length ? "" : '<p class="hint">No to-dos yet. Add one below, or ask Jarvis.</p>';
+  todos.forEach(t => {
+    const div = document.createElement("div");
+    div.className = "todo" + (t.done ? " done" : "");
+    div.innerHTML = `<input type="checkbox" ${t.done ? "checked" : ""} style="width:auto">
+      <span>${esc(t.title)}</span><button class="ghost">✕</button>`;
+    div.querySelector("input").onchange = async ev => {
+      await api("/api/todos/" + t.id, {method:"PATCH", body: JSON.stringify({done: ev.target.checked})});
+      loadTodos();
+    };
+    div.querySelector("button").onclick = async () => {
+      await api("/api/todos/" + t.id, {method:"DELETE"}); loadTodos();
+    };
+    $("#todos").appendChild(div);
+  });
+}
+$("#todoForm").onsubmit = async e => {
+  e.preventDefault();
+  const title = $("#todoInput").value.trim(); if (!title) return;
+  $("#todoInput").value = "";
+  await api("/api/todos", {method:"POST", body: JSON.stringify({title})});
+  loadTodos();
+};
+
+/* ---------- news ---------- */
+async function loadNews(){
+  $("#news").innerHTML = '<p class="hint">Loading headlines…</p>';
+  try {
+    const {items, errors} = await api("/api/news?category=" + newsCat);
+    if (!items.length) { $("#news").innerHTML = '<p class="hint">No headlines fetched. ' + esc(errors.join("; ")) + "</p>"; return; }
+    $("#news").innerHTML = items.slice(0, 14).map(i =>
+      `<div class="news-item"><span class="src">${esc(i.source)}</span><br>
+       <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>
+       ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}</div>`).join("") +
+      (errors.length ? `<p class="hint">Some feeds failed: ${esc(errors.join("; "))}</p>` : "");
+  } catch(e){ $("#news").innerHTML = '<p class="hint">News failed: ' + esc(e.message) + "</p>"; }
+}
+document.querySelectorAll(".tabs button[data-cat]").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button[data-cat]").forEach(x => x.classList.remove("active"));
+  b.classList.add("active"); newsCat = b.dataset.cat; loadNews();
+});
+$("#newsRefresh").onclick = loadNews;
+
+/* ---------- notes ---------- */
+async function loadNotes(){
+  try {
+    const r = await api("/api/notes");
+    $("#notesView").textContent = r.content || "No notes yet.";
+  } catch(e){ $("#notesView").textContent = "Notes failed: " + e.message; }
+}
+$("#noteForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#noteInput").value.trim(); if (!text) return;
+  $("#noteInput").value = "";
+  await api("/api/notes", {method:"POST", body: JSON.stringify({text})});
+  loadNotes();
+};
+
+/* ---------- settings + language ---------- */
+function markLanguage(lang){
+  document.querySelectorAll("#langRow button").forEach(b =>
+    b.classList.toggle("active", b.dataset.lang === lang));
+  $("#language").value = lang;
+}
+async function saveSettingsFromForm(){
+  const body = {
+    provider: $("#provider").value, base_url: $("#baseUrl").value.trim(),
+    model: $("#model").value.trim(), live_model: $("#liveModel").value.trim(),
+    voice_name: $("#voiceName").value.trim(), language: $("#language").value,
+  };
+  const r = await api("/api/settings", {method:"POST", body: JSON.stringify(body)});
+  currentSettings = r.settings;
+  markLanguage(currentSettings.language || "auto");
+  return r;
+}
+async function loadSettings(){
+  const data = await api("/api/settings");
+  presets = data.presets; currentSettings = data.settings;
+  $("#provider").innerHTML = Object.entries(presets)
+    .map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+  $("#voiceList").innerHTML = (data.voices || []).map(v => `<option value="${esc(v)}">`).join("");
+  $("#provider").value = data.settings.provider;
+  $("#baseUrl").value = data.settings.base_url;
+  $("#model").value = data.settings.model;
+  $("#liveModel").value = data.settings.live_model || "gemini-4-live";
+  $("#voiceName").value = data.settings.voice_name || "Kore";
+  markLanguage(data.settings.language || "auto");
+  const badge = $("#keyBadge");
+  if (data.gemini_key_configured) { badge.textContent = "● Voice + AI connected"; badge.className = "badge ok"; }
+  else if (data.llm_key_configured) { badge.textContent = "● Text AI only (no Gemini key)"; badge.className = "badge warn"; }
+  else { badge.textContent = "● No API key yet"; badge.className = "badge warn"; }
+  $("#keyHint").innerHTML =
+    `Gemini key (voice): <b>${data.gemini_key_configured ? "configured ✔" : "not set — set GEMINI_API_KEY"}</b><br>` +
+    `Text AI key: <b>${data.llm_key_configured ? "configured ✔" : "not set"}</b>. To-dos and news work without keys.`;
+}
+$("#provider").onchange = e => {
+  const p = presets[e.target.value];
+  if (p && e.target.value !== "custom") { $("#baseUrl").value = p.base_url; $("#model").value = p.model; }
+};
+$("#saveSettings").onclick = async () => {
+  try {
+    await saveSettingsFromForm();
+    $("#saveSettings").textContent = "Saved ✔";
+    setTimeout(() => $("#saveSettings").textContent = "Save settings", 1600);
+  } catch(e){ alert(e.message); }
+};
+document.querySelectorAll("#langRow button").forEach(b => b.onclick = async () => {
+  $("#language").value = b.dataset.lang;
+  try { await saveSettingsFromForm(); } catch(e){ alert(e.message); return; }
+  setVoiceStatus(b.dataset.lang === "bn" ? "ভাষা: বাংলা। Orb-এ tap করে কথা বলুন।"
+    : b.dataset.lang === "en" ? "Language: English. Tap the orb to talk."
+    : "Language: Auto — Jarvis matches you. Tap the orb to talk.");
+});
+
+/* ---------- voice (Gemini Live via server proxy) ---------- */
+let voiceWs = null, micStream = null, audioCtx = null, micNode = null, micSource = null;
+let playCtx = null, playHead = 0, playSources = [];
+const orb = $("#orb");
+function setVoiceStatus(t){ $("#voiceStatus").textContent = t; }
+function addTranscript(who, text){
+  const div = document.createElement("div");
+  div.innerHTML = `<b>${who === "user" ? "You" : "Jarvis"}:</b> ${esc(text)}`;
+  $("#transcript").appendChild(div);
+  $("#transcript").scrollTop = $("#transcript").scrollHeight;
+}
+function flushPlayback(){
+  playSources.forEach(s => { try { s.stop(); } catch(e){} });
+  playSources = []; playHead = 0;
+  orb.classList.remove("speaking");
+}
+function playPcm24k(arrayBuffer){
+  if (!playCtx) playCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (playCtx.state === "suspended") playCtx.resume();
+  const int16 = new Int16Array(arrayBuffer);
+  const buffer = playCtx.createBuffer(1, int16.length, 24000);
+  const ch = buffer.getChannelData(0);
+  for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768;
+  const src = playCtx.createBufferSource();
+  src.buffer = buffer; src.connect(playCtx.destination);
+  const startAt = Math.max(playCtx.currentTime + 0.02, playHead);
+  src.start(startAt); playHead = startAt + buffer.duration;
+  playSources.push(src);
+  orb.classList.add("speaking");
+  src.onended = () => {
+    playSources = playSources.filter(s => s !== src);
+    if (!playSources.length) orb.classList.remove("speaking");
+  };
+}
+async function startVoice(){
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setVoiceStatus("Microphone needs HTTPS (or localhost) and a modern browser. Text chat still works below.");
+    return;
+  }
+  setVoiceStatus("Connecting… allow microphone access.");
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {echoCancellation: true, noiseSuppression: true, channelCount: 1}});
+  } catch(e) {
+    setVoiceStatus("Microphone permission denied. Allow the mic in your browser, then tap again — or use text chat.");
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  voiceWs = new WebSocket(`${proto}//${location.host}/ws/voice`);
+  voiceWs.binaryType = "arraybuffer";
+  voiceWs.onmessage = ev => {
+    if (ev.data instanceof ArrayBuffer) { playPcm24k(ev.data); return; }
+    let msg; try { msg = JSON.parse(ev.data); } catch(e){ return; }
+    if (msg.type === "ready") {
+      orb.classList.add("listening");
+      setVoiceStatus("Listening… speak now. Tap the orb to stop. Interrupt anytime.");
+      startMicStreaming();
+    } else if (msg.type === "transcript") addTranscript(msg.who, msg.text);
+    else if (msg.type === "interrupted") flushPlayback();
+    else if (msg.type === "tool") setVoiceStatus("Working… (" + msg.name + ")");
+    else if (msg.type === "turn_complete") { loadTodos(); loadNotes(); }
+    else if (msg.type === "reconnecting") setVoiceStatus(msg.message);
+    else if (msg.type === "error") { setVoiceStatus(msg.message); stopVoice(true); }
+    else if (msg.type === "closed") { setVoiceStatus(msg.message); stopVoice(true); }
+  };
+  voiceWs.onclose = () => { if (voiceWs) stopVoice(true); };
+  voiceWs.onerror = () => setVoiceStatus("Voice connection error. Check the server and your login, then tap again.");
+}
+function startMicStreaming(){
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 16000});
+  micSource = audioCtx.createMediaStreamSource(micStream);
+  // ScriptProcessor is deprecated but universally available; 4096 @16k = 256ms chunks.
+  micNode = audioCtx.createScriptProcessor(4096, 1, 1);
+  micNode.onaudioprocess = e => {
+    if (!voiceWs || voiceWs.readyState !== WebSocket.OPEN) return;
+    const input = e.inputBuffer.getChannelData(0);
+    const ratio = audioCtx.sampleRate / 16000;
+    const outLen = Math.floor(input.length / ratio);
+    const pcm = new Int16Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const s = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)]));
+      pcm[i] = s < 0 ? s * 32768 : s * 32767;
+    }
+    voiceWs.send(pcm.buffer);
+  };
+  micSource.connect(micNode);
+  micNode.connect(audioCtx.destination);
+}
+function stopVoice(silent){
+  const ws = voiceWs; voiceWs = null;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    try { ws.send(JSON.stringify({type: "audio_end"})); } catch(e){}
+    ws.close();
+  }
+  if (micNode) { micNode.disconnect(); micNode = null; }
+  if (micSource) { micSource.disconnect(); micSource = null; }
+  if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  flushPlayback();
+  orb.classList.remove("listening", "speaking");
+  if (!silent) setVoiceStatus("Tap the orb and speak — Bengali or English. You can interrupt Jarvis anytime.");
+}
+orb.onclick = () => { voiceWs ? stopVoice() : startVoice(); };
+
+function tick(){
+  $("#clock").textContent = new Date().toLocaleString("en-GB",
+    {timeZone:"Asia/Dhaka", weekday:"long", day:"numeric", month:"long", hour:"numeric", minute:"2-digit"}) + " · Dhaka";
+}
+setInterval(tick, 30000); tick();
+
+async function init(){
+  try { await api("/api/me"); }
+  catch(e){ return; }
+  hideLogin();
+  loadMessages(); loadTodos(); loadNews(); loadSettings(); loadNotes();
+}
+init();
+</script>
+</body>
+</html>
