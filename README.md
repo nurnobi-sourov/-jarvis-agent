@@ -5,6 +5,11 @@ Your own Jarvis, running in the cloud 24/7 — not on your PC.
 - 🎙️ **Voice**: tap the orb and talk. Gemini Live native voice, interruptible
   mid-sentence, in **বাংলা or English** (Auto matches you; switch anytime by
   saying *"English এ কথা বলো"* / *"বাংলায় বলো"*, or use the language buttons).
+- 🖥️ **Screen sharing**: tap **Share screen / স্ক্রিন দেখান** and Jarvis can
+  see your screen during a voice session and guide you step by step when
+  you're stuck (see "Screen sharing" below).
+- 🌐 **Opens pages for you**: say *"YouTube open করো"* and Jarvis opens it
+  in your browser (or shows a big tappable card if the pop-up is blocked).
 - 💬 **Text chat** with tools: to-dos, news, web pages, notes, time.
 - ✅ **To-do list**, 📰 **Bangladesh + world news** (free RSS, no key needed).
 - 🧠 **Second brain**: markdown notes Jarvis reads and writes as long-term memory.
@@ -114,6 +119,29 @@ Catches: free services sleep after ~15 idle minutes (first visit waits
 restart. Good for testing, not as Jarvis's permanent home. That's what the
 Oracle VM is for.
 
+## Screen sharing (Jarvis sees your screen)
+
+No install needed — it uses your browser's built-in screen capture:
+
+1. Open the dashboard and tap the orb to start a voice session
+   (or share first, then tap the orb — either order works).
+2. Tap **🖥️ Share screen / স্ক্রিন দেখান** under the orb and pick the
+   screen/window/tab to share in the browser's picker.
+3. A small preview + "Screen sharing ON" indicator appear, so you always
+   know Jarvis can see. Now just talk: *"এখানে আটকে গেছি, কি করবো?"* —
+   Jarvis sees ~1 frame/second (max 1280px wide JPEG) and guides you
+   step by step in বাংলা/English, referencing what's on screen.
+4. Tap **🛑 Stop sharing** (or the browser's own "Stop sharing") anytime;
+   Jarvis is told it can no longer see.
+
+Notes: works best in desktop Chrome/Edge over HTTPS. Frames go
+browser → your Jarvis server → Gemini Live (`realtimeInput.video`);
+nothing is stored. Free-tier quota applies — video frames use more tokens
+than audio alone, so share when you need help, not all day. Jarvis can
+*see and guide*, and open web pages for you, but it cannot move your
+cursor, click, type, or open desktop apps — that needs a future local
+companion app running on your PC (not in this phase).
+
 ## Settings (in the dashboard)
 
 - **Language**: Auto / বাংলা / English — applies to voice (next session) and
@@ -127,7 +155,7 @@ Oracle VM is for.
 ## Architecture
 
 ```
-Browser (dashboard, mic PCM16 16kHz)
+Browser (dashboard, mic PCM16 16kHz, optional screen-share JPEG ~1fps)
    │  HTTPS + WebSocket (session cookie)
    ▼
 FastAPI server (this repo, on your Oracle VM)
@@ -162,8 +190,10 @@ reliable on a small free VM, no build step, easy to hack on.
 
 - Voice quality (especially Bengali) and free quotas depend on Google's
   free tier — test with your key; a paid tier raises limits.
-- No wake word ("Hey Jarvis") and no control of your own PC's cursor —
-  by design for the cloud version. A local companion app could add that later.
+- No wake word ("Hey Jarvis"). Jarvis can see your screen when you share
+  it and can open web pages in your browser, but it cannot move your PC's
+  cursor, click/type, or open desktop apps — that needs a local companion
+  app on your PC, planned as a later phase.
 - Ideas: reminders/scheduled briefings, Telegram/WhatsApp access, calendar
   and email tools, more voices, Bengali news summarization tuning.
 

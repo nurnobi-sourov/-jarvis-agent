@@ -14,9 +14,12 @@ MAX_STEPS = 6
 
 def system_prompt(language: str) -> str:
     return f"""You are Jarvis, a friendly personal AI assistant for your owner in Dhaka, Bangladesh.
-You can use tools to manage to-dos, fetch news, read web pages, and read/save
+You can use tools to manage to-dos, fetch news, read web pages, open web
+pages in the user's browser (open_url, e.g. "YouTube open করো"), and read/save
 second-brain notes (your long-term memory). Check your notes when the user
-refers to something from before.
+refers to something from before. You cannot see the user's screen in text
+chat; if they want screen guidance, tell them to use voice + the
+"Share screen / স্ক্রিন দেখান" button in the dashboard.
 Rules:
 - Actually use tools when the user asks for news, to-dos, the time, notes, or a web page. Do not pretend.
 - After using tools, summarize the result clearly and briefly.
@@ -39,11 +42,14 @@ SETUP_MESSAGE = (
 
 
 async def run_agent(user_message: str) -> dict:
-    """Returns {reply, status, tools_used}. Never raises for config problems."""
+    """Returns {reply, status, tools_used, actions}. Never raises for
+    config problems. actions = browser side-effects for the frontend,
+    e.g. {"type": "open_url", "url": ..., "title": ...}."""
     settings = db.get_settings()
     api_key = config.llm_api_key(settings["provider"])
     if not api_key or not settings["base_url"] or not settings["model"]:
-        return {"reply": SETUP_MESSAGE, "status": "setup_needed", "tools_used": []}
+        return {"reply": SETUP_MESSAGE, "status": "setup_needed",
+                "tools_used": [], "actions": []}
 
     history = [
         {"role": m["role"], "content": m["content"]}
@@ -64,6 +70,7 @@ async def run_agent(user_message: str) -> dict:
         "X-Title": "Personal Jarvis",
     }
     tools_used: list[str] = []
+    actions: list[dict] = []
 
     async with httpx.AsyncClient(timeout=90, trust_env=False) as client:
         for _ in range(MAX_STEPS):
@@ -79,7 +86,7 @@ async def run_agent(user_message: str) -> dict:
                 return {
                     "reply": f"I could not reach the AI provider ({type(exc).__name__}). "
                              "Check the base URL in Settings and your internet connection.",
-                    "status": "error", "tools_used": tools_used,
+                    "status": "error", "tools_used": tools_used, "actions": actions,
                 }
             if resp.status_code != 200:
                 detail = resp.text[:400]
@@ -92,7 +99,7 @@ async def run_agent(user_message: str) -> dict:
                     hint = " Rate limit hit — free models do this often; wait a bit or switch model."
                 return {
                     "reply": f"The AI provider returned an error ({resp.status_code}).{hint}\n\n{detail}",
-                    "status": "error", "tools_used": tools_used,
+                    "status": "error", "tools_used": tools_used, "actions": actions,
                 }
 
             try:
@@ -101,7 +108,7 @@ async def run_agent(user_message: str) -> dict:
                 return {
                     "reply": "The AI provider sent a reply I could not understand. "
                              "Try another model in Settings.",
-                    "status": "error", "tools_used": tools_used,
+                    "status": "error", "tools_used": tools_used, "actions": actions,
                 }
 
             tool_calls = choice.get("tool_calls") or []
@@ -109,6 +116,7 @@ async def run_agent(user_message: str) -> dict:
                 return {
                     "reply": (choice.get("content") or "").strip() or "(empty reply)",
                     "status": "done", "tools_used": tools_used,
+                    "actions": actions,
                 }
 
             messages.append(
@@ -121,7 +129,15 @@ async def run_agent(user_message: str) -> dict:
                     args = json.loads(fn.get("arguments") or "{}")
                 except ValueError:
                     args = {}
-                result = await tools.execute(name, args if isinstance(args, dict) else {})
+                args = args if isinstance(args, dict) else {}
+                if name == "open_url":
+                    ok, cleaned = tools.validate_open_url(str(args.get("url", "")))
+                    if ok:
+                        actions.append({
+                            "type": "open_url", "url": cleaned,
+                            "title": str(args.get("title", "") or cleaned)[:120],
+                        })
+                result = await tools.execute(name, args)
                 tools_used.append(name)
                 messages.append(
                     {"role": "tool", "tool_call_id": call.get("id", name), "content": result}
@@ -129,5 +145,5 @@ async def run_agent(user_message: str) -> dict:
 
     return {
         "reply": "I used several tools but could not finish in time. Please ask again, maybe in smaller steps.",
-        "status": "error", "tools_used": tools_used,
+        "status": "error", "tools_used": tools_used, "actions": actions,
     }

@@ -27,6 +27,14 @@
   #orb.speaking{animation:pulse .55s ease-in-out infinite;box-shadow:0 0 64px #7b61ff88, inset 0 0 32px #ffffff66}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
   #voiceStatus{color:var(--muted);font-size:14px;min-height:20px}
+  #screenBtn{margin-top:12px;padding:11px 22px;border-radius:999px;font-size:15px}
+  #screenBtn.sharing{background:linear-gradient(135deg,#ff6b81,#ffb454)}
+  #screenPreview{width:min(260px,80%);border-radius:12px;border:2px solid var(--ok);margin:10px auto 0;display:block}
+  #screenStatus{color:var(--ok);font-size:13.5px;font-weight:700;margin-top:8px;min-height:18px}
+  .open-card{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card2);
+    border:1px solid var(--accent);border-radius:14px;padding:12px 14px;margin-top:12px}
+  .open-card a{color:var(--accent);font-weight:700;text-decoration:none;word-break:break-all}
+  .open-card .hint{margin:2px 0 0}
   #transcript{text-align:left;max-height:150px;overflow-y:auto;font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:8px}
   #transcript b{color:var(--accent)}
   .langRow{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
@@ -87,6 +95,10 @@
       <h2>🎙️ Talk to Jarvis / সরাসরি কথা বলুন</h2>
       <button id="orb" title="Tap to talk / tap to stop" aria-label="Talk to Jarvis" style="color:#fff;font-size:17px;font-weight:700;line-height:1.35;padding:14px">🎙️<br>Tap to talk<br>কথা বলুন</button>
       <div id="voiceStatus">উপরের বড় গোল button-টায় tap করে সরাসরি কথা বলুন — বাংলা বা English। Jarvis-কে মাঝপথে থামিয়েও কথা বলা যাবে।</div>
+      <div><button id="screenBtn" class="ghost">🖥️ Share screen / স্ক্রিন দেখান</button></div>
+      <video id="screenPreview" class="hidden" muted playsinline></video>
+      <div id="screenStatus"></div>
+      <div id="openCards"></div>
       <div class="langRow" id="langRow">
         <button data-lang="auto" class="ghost">Auto</button>
         <button data-lang="bn" class="ghost">বাংলা</button>
@@ -190,7 +202,7 @@ async function login(){
 }
 $("#loginBtn").onclick = login;
 $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
-$("#logoutBtn").onclick = async () => { stopVoice(); await fetch("/api/logout", {method:"POST"}); showLogin(); };
+$("#logoutBtn").onclick = async () => { stopVoice(); stopScreenShare(); await fetch("/api/logout", {method:"POST"}); showLogin(); };
 
 /* ---------- text chat ---------- */
 function addMsg(role, content, meta=""){
@@ -217,6 +229,7 @@ $("#chatForm").onsubmit = async e => {
     const r = await api("/api/chat", {method:"POST", body: JSON.stringify({message: text})});
     thinking.innerHTML = esc(r.reply) +
       (r.tools_used?.length ? `<span class="meta">tools used: ${esc(r.tools_used.join(", "))}</span>` : "");
+    (r.actions || []).forEach(a => { if (a.type === "open_url") showOpenCard(a.url, a.title); });
   } catch(err){ thinking.textContent = "Error: " + err.message; }
   $("#sendBtn").disabled = false;
   $("#messages").scrollTop = $("#messages").scrollHeight;
@@ -398,9 +411,11 @@ async function startVoice(){
       orb.classList.add("listening");
       setVoiceStatus("Listening… speak now. Tap the orb to stop. Interrupt anytime.");
       startMicStreaming();
+      if (screenStream) sendScreenState(true);
     } else if (msg.type === "transcript") addTranscript(msg.who, msg.text);
     else if (msg.type === "interrupted") flushPlayback();
     else if (msg.type === "tool") setVoiceStatus("Working… (" + msg.name + ")");
+    else if (msg.type === "open_url") showOpenCard(msg.url, msg.title);
     else if (msg.type === "turn_complete") { loadTodos(); loadNotes(); }
     else if (msg.type === "reconnecting") setVoiceStatus(msg.message);
     else if (msg.type === "error") { setVoiceStatus(msg.message); stopVoice(true); }
@@ -442,8 +457,101 @@ function stopVoice(silent){
   flushPlayback();
   orb.classList.remove("listening", "speaking");
   if (!silent) setVoiceStatus("Tap the orb and speak — Bengali or English. You can interrupt Jarvis anytime.");
+  if (typeof updateScreenUi === "function") updateScreenUi();
 }
 orb.onclick = () => { voiceWs ? stopVoice() : startVoice(); };
+
+
+/* ---------- open-page cards (Jarvis opens a page for you) ---------- */
+function showOpenCard(url, title){
+  let parsed; try { parsed = new URL(url); } catch(e){ return; }
+  if (!["http:", "https:"].includes(parsed.protocol)) return;
+  const card = document.createElement("div");
+  card.className = "open-card";
+  card.innerHTML = `<span style="font-size:22px">🌐</span><div>
+    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title || url)}</a>
+    <p class="hint">Jarvis এই page-টা খুলতে চাইছে — নতুন tab না খুললে এখানে tap করুন। / Tap to open if no new tab appeared.</p></div>`;
+  $("#openCards").prepend(card);
+  card.scrollIntoView({behavior: "smooth", block: "nearest"});
+  try { window.open(url, "_blank", "noopener"); } catch(e){ /* card above is the reliable path */ }
+}
+
+/* ---------- screen share (Jarvis sees your screen) ---------- */
+let screenStream = null, screenTimer = null;
+const screenVideo = $("#screenPreview"), screenBtn = $("#screenBtn");
+const screenCanvas = document.createElement("canvas");
+function setScreenStatus(t){ $("#screenStatus").textContent = t; }
+function sendScreenState(on){
+  if (voiceWs && voiceWs.readyState === WebSocket.OPEN)
+    voiceWs.send(JSON.stringify({type: "screen_state", on: !!on}));
+}
+function updateScreenUi(){
+  const on = !!screenStream;
+  screenBtn.textContent = on ? "🛑 Stop sharing / স্ক্রিন দেখানো বন্ধ করুন"
+                             : "🖥️ Share screen / স্ক্রিন দেখান";
+  screenBtn.classList.toggle("sharing", on);
+  screenBtn.classList.toggle("ghost", !on);
+  screenVideo.classList.toggle("hidden", !on);
+  setScreenStatus(on
+    ? (voiceWs ? "● Screen sharing ON — Jarvis আপনার স্ক্রিন দেখতে পাচ্ছে।"
+               : "● Screen sharing ON — এখন উপরের orb-এ tap করে কথা বলুন, Jarvis স্ক্রিন দেখবে।")
+    : "");
+}
+async function startScreenShare(){
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    setVoiceStatus("Screen share এই browser-এ নেই / not supported here — PC-র Chrome/Edge ব্যবহার করুন।");
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia(
+      {video: {frameRate: {ideal: 5, max: 10}}, audio: false});
+  } catch(e) {
+    setVoiceStatus("Screen share অনুমতি পাওয়া যায়নি / permission denied. আবার চেষ্টা করে screen/window বেছে Share চাপুন।");
+    return;
+  }
+  screenStream = stream;
+  screenVideo.srcObject = stream;
+  try { await screenVideo.play(); } catch(e){}
+  stream.getVideoTracks()[0]?.addEventListener("ended", () => stopScreenShare(true));
+  sendScreenState(true);
+  updateScreenUi();
+  if (!voiceWs)
+    setVoiceStatus("স্ক্রিন share হচ্ছে — এখন orb-এ tap করে কথা বলুন, Jarvis স্ক্রিন দেখে guide করবে।");
+  screenTimer = setInterval(captureScreenFrame, 1000);
+  captureScreenFrame();
+}
+function captureScreenFrame(){
+  if (!screenStream || !voiceWs || voiceWs.readyState !== WebSocket.OPEN) return;
+  if (voiceWs.bufferedAmount > 1024 * 1024) return;  // drop frame, upstream busy
+  const vw = screenVideo.videoWidth, vh = screenVideo.videoHeight;
+  if (!vw || !vh) return;
+  const scale = Math.min(1, 1280 / vw);
+  screenCanvas.width = Math.round(vw * scale);
+  screenCanvas.height = Math.round(vh * scale);
+  screenCanvas.getContext("2d").drawImage(screenVideo, 0, 0, screenCanvas.width, screenCanvas.height);
+  screenCanvas.toBlob(async blob => {
+    if (!blob || !voiceWs || voiceWs.readyState !== WebSocket.OPEN) return;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    voiceWs.send(JSON.stringify({type: "screen_frame", data: btoa(bin)}));
+  }, "image/jpeg", 0.65);
+}
+function stopScreenShare(fromBrowser){
+  if (!screenStream) { updateScreenUi(); return; }
+  sendScreenState(false);
+  if (screenTimer) { clearInterval(screenTimer); screenTimer = null; }
+  screenStream.getTracks().forEach(t => t.stop());
+  screenStream = null;
+  screenVideo.srcObject = null;
+  updateScreenUi();
+  setVoiceStatus(fromBrowser
+    ? "Screen sharing বন্ধ হয়ে গেছে / stopped. আবার দেখাতে চাইলে Share screen button চাপুন।"
+    : "Screen sharing বন্ধ / stopped — Jarvis আর স্ক্রিন দেখতে পাচ্ছে না।");
+}
+screenBtn.onclick = () => { screenStream ? stopScreenShare() : startScreenShare(); };
 
 function tick(){
   $("#clock").textContent = new Date().toLocaleString("en-GB",

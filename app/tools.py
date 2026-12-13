@@ -96,6 +96,35 @@ def _is_public_url(url: str) -> tuple[bool, str]:
     return True, ""
 
 
+def validate_open_url(url: str) -> tuple[bool, str]:
+    """Validate a URL Jarvis may ask the user's browser to open.
+
+    Unlike fetch_url this is not an SSRF surface (the server never fetches
+    it; the user's own browser opens it), so localhost/private pages the
+    owner runs themselves are fine. Only http(s), no embedded credentials.
+    Returns (True, cleaned_url) or (False, reason).
+    """
+    url = (url or "").strip()
+    if not url or len(url) > 2000 or any(ord(c) < 33 for c in url):
+        return False, "That URL is empty, too long, or contains spaces/control characters."
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False, "Only http:// and https:// URLs can be opened."
+    if parsed.username or parsed.password:
+        return False, "URLs with embedded credentials are not allowed."
+    return True, url
+
+
+def open_url(url: str, title: str = "") -> str:
+    ok, cleaned_or_reason = validate_open_url(url)
+    if not ok:
+        return f"Could not open that page: {cleaned_or_reason}"
+    label = (title or "").strip() or cleaned_or_reason
+    return (f"Opening {label} ({cleaned_or_reason}) in the owner's browser. "
+            "A clickable card is shown in the dashboard; if the browser "
+            "blocked the pop-up, tell the owner to tap that card.")
+
+
 async def fetch_url(url: str) -> str:
     ok, reason = await asyncio.to_thread(_is_public_url, url)
     if not ok:
@@ -187,6 +216,11 @@ def tool_definitions() -> list[dict]:
             [],
         ),
         _fn("fetch_url", "Fetch a public web page and return its readable text.", {"url": {"type": "string"}}, ["url"]),
+        _fn("open_url",
+            "Open a web page in the user's own browser (e.g. YouTube, a search, "
+            "a site they named). Use when they ask to open/show a page. "
+            "Give the full https:// URL and a short title.",
+            {"url": {"type": "string"}, "title": {"type": "string"}}, ["url"]),
         _fn("list_notes", "List the user's second-brain note files.", {}, []),
         _fn("read_notes", "Read a second-brain note (default: memory).",
             {"name": {"type": "string"}}, []),
@@ -212,6 +246,8 @@ async def execute(name: str, args: dict) -> str:
             return await get_news(str(args.get("category", "all")), int(args.get("limit", 10)))
         if name == "fetch_url":
             return await fetch_url(str(args.get("url", "")))
+        if name == "open_url":
+            return open_url(str(args.get("url", "")), str(args.get("title", "") or ""))
         if name == "list_notes":
             return list_notes()
         if name == "read_notes":

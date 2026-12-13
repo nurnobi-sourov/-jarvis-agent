@@ -199,7 +199,9 @@ async def chat(body: ChatBody, request: Request):
     result = await agent.run_agent(body.message.strip())
     saved = db.add_message("assistant", result["reply"], status=result["status"])
     return {"reply": result["reply"], "status": result["status"],
-            "tools_used": result["tools_used"], "message_id": saved["id"]}
+            "tools_used": result["tools_used"],
+            "actions": result.get("actions", []),
+            "message_id": saved["id"]}
 
 
 @app.post("/api/messages/clear")

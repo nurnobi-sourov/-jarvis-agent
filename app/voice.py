@@ -11,6 +11,10 @@ Protocol verified against Google's official Live API WebSocket guide
 - Audio in: realtimeInput.audio, raw 16-bit PCM mono 16 kHz, base64,
   mimeType "audio/pcm;rate=16000". Audio out: serverContent.modelTurn parts
   inlineData, raw 16-bit PCM mono 24 kHz, base64.
+- Screen share in: realtimeInput.video, individual JPEG frames, base64,
+  mimeType "image/jpeg" (verified against Google's Live API WebSocket
+  guide). Browser sends ~1 fps, max ~1280px wide; server drops oversized
+  or too-frequent frames.
 - Voice: generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName
 - Language: generationConfig.speechConfig.languageCode (BCP-47; bn-BD and
   en-US are supported). Native-audio models may reject an explicit code, so
@@ -26,14 +30,18 @@ Protocol verified against Google's official Live API WebSocket guide
 Browser protocol (ours):
 - Client -> server: binary frames = PCM16 16 kHz mic chunks;
   JSON {"type":"text","text":...} typed input;
-  JSON {"type":"audio_end"} when the mic stops.
+  JSON {"type":"audio_end"} when the mic stops;
+  JSON {"type":"screen_frame","data":<base64 JPEG>} screen-share frames;
+  JSON {"type":"screen_state","on":bool} when sharing starts/stops.
 - Server -> client: binary frames = PCM16 24 kHz speech;
   JSON events: ready / transcript / interrupted / turn_complete / tool /
-  error / closed.
+  open_url / error / closed.
 """
 import asyncio
 import base64
+import binascii
 import json
+import time
 
 import websockets
 from fastapi import WebSocket, WebSocketDisconnect
@@ -51,9 +59,44 @@ answers natural and fairly brief unless asked for detail. You can use tools:
 manage to-dos, fetch Bangladesh/world news, read web pages, check the time,
 and read/save second-brain notes (your long-term memory — check them when
 the owner refers to something from before, and save important facts).
+You can also open web pages in the owner's browser with the open_url tool
+(e.g. when they say "YouTube open করো" / "open YouTube").
+Screen sharing: the owner can share their screen from the dashboard
+("Share screen / স্ক্রিন দেখান" button). When screen frames are arriving you
+CAN see their screen, including where their cursor is and what error or
+page they are stuck on. Then guide them step by step, one small step at a
+time, referencing exactly what is visible ("top-right-এ blue button-টা",
+"the red error under the form"), and check what changed before the next
+step. If you cannot see any screen, say so and ask them to tap the
+"Share screen / স্ক্রিন দেখান" button in the dashboard first — never pretend
+to see a screen that is not being shared.
 Actually call tools instead of pretending. Never invent news headlines.
-Safety: you have no shell or PC control. For destructive or irreversible
-actions, ask first and wait for a yes. {language}"""
+Safety: you have no shell and cannot move the owner's cursor, click, type,
+or open desktop apps — you guide, they click. Opening a web page via
+open_url is allowed. For destructive or irreversible actions, ask first
+and wait for a yes. {language}"""
+
+
+# Screen-share frame limits: browser sends ~1 fps JPEG, max ~1280px wide.
+MAX_SCREEN_FRAME_BYTES = 512 * 1024
+MIN_SCREEN_FRAME_INTERVAL = 0.7  # seconds; faster frames are dropped
+
+
+def _screen_frame_message(data_b64: object) -> dict | None:
+    """Validate a browser screen frame; return the Gemini realtimeInput
+    message, or None to drop the frame (bad/oversized/not a JPEG)."""
+    if not isinstance(data_b64, str) or not data_b64:
+        return None
+    if len(data_b64) > (MAX_SCREEN_FRAME_BYTES * 4 // 3 + 8):
+        return None
+    try:
+        raw = base64.b64decode(data_b64, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if len(raw) > MAX_SCREEN_FRAME_BYTES or not raw.startswith(b"\xff\xd8"):
+        return None
+    return {"realtimeInput": {"video": {
+        "data": data_b64, "mimeType": "image/jpeg"}}}
 
 
 def _gemini_tools() -> list[dict]:
@@ -205,8 +248,10 @@ async def _run_session(ws: WebSocket, settings: dict, state: dict) -> None:
 async def _relay(ws: WebSocket, upstream, state: dict) -> bool:
     """Relay both directions. Returns True if upstream asked us to reconnect."""
     go_away = asyncio.Event()
+    last_screen_frame = 0.0
 
     async def browser_to_gemini():
+        nonlocal last_screen_frame
         try:
             while True:
                 frame = await ws.receive()
@@ -230,6 +275,26 @@ async def _relay(ws: WebSocket, upstream, state: dict) -> bool:
                 if payload.get("type") == "text" and payload.get("text"):
                     await upstream.send(json.dumps(
                         {"realtimeInput": {"text": str(payload["text"])[:4000]}}))
+                elif payload.get("type") == "screen_frame":
+                    now = time.monotonic()
+                    if now - last_screen_frame < MIN_SCREEN_FRAME_INTERVAL:
+                        continue  # drop: upstream busy / client too fast
+                    message = _screen_frame_message(payload.get("data"))
+                    if message is not None:
+                        last_screen_frame = now
+                        await upstream.send(json.dumps(message))
+                elif payload.get("type") == "screen_state":
+                    note = (
+                        "(System note: the owner just started sharing their "
+                        "screen; you can now see it in the video frames. "
+                        "Briefly confirm you can see their screen and ask "
+                        "what they need help with.)"
+                        if payload.get("on") else
+                        "(System note: the owner stopped sharing their "
+                        "screen; you can no longer see it.)"
+                    )
+                    await upstream.send(json.dumps(
+                        {"realtimeInput": {"text": note}}))
                 elif payload.get("type") == "audio_end":
                     await upstream.send(json.dumps(
                         {"realtimeInput": {"audioStreamEnd": True}}))
@@ -296,7 +361,15 @@ async def _handle_tool_call(ws: WebSocket, upstream, tool_call: dict) -> None:
         name = call.get("name", "")
         args = call.get("args") or {}
         await _send_json(ws, {"type": "tool", "name": name})
-        result = await tools.execute(name, args if isinstance(args, dict) else {})
+        args = args if isinstance(args, dict) else {}
+        if name == "open_url":
+            ok, cleaned = tools.validate_open_url(str(args.get("url", "")))
+            if ok:
+                await _send_json(ws, {
+                    "type": "open_url", "url": cleaned,
+                    "title": str(args.get("title", "") or cleaned)[:120],
+                })
+        result = await tools.execute(name, args)
         responses.append({
             "name": name,
             "id": call.get("id", name),

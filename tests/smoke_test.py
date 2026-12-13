@@ -57,6 +57,40 @@ check("live setup bn-BD", setup["generationConfig"]["speechConfig"]["languageCod
 check("live setup tools", bool(setup["tools"][0]["functionDeclarations"]))
 check("no shell tool", all(t["function"]["name"] != "run_shell" for t in tools.tool_definitions()))
 check("language instruction switch", "English এ কথা বলো" in config.language_instruction("auto"))
+# ---- phase 2: screen share + open_url ----
+import asyncio, base64
+check("open_url tool listed",
+      any(t["function"]["name"] == "open_url" for t in tools.tool_definitions()))
+check("open_url in live setup",
+      any(d["name"] == "open_url" for d in setup["tools"][0]["functionDeclarations"]))
+ok, cleaned = tools.validate_open_url("https://www.youtube.com/")
+check("open_url accepts https", ok and cleaned == "https://www.youtube.com/")
+for bad in ("javascript:alert(1)", "data:text/html,hi", "file:///etc/passwd",
+            "https://user:pass@example.com/", "not a url", ""):
+    check(f"open_url rejects {bad[:24]!r}", not tools.validate_open_url(bad)[0])
+out = asyncio.run(tools.execute("open_url", {"url": "https://www.youtube.com", "title": "YouTube"}))
+check("open_url execute", "youtube.com" in out and "Opening" in out, out[:80])
+out = asyncio.run(tools.execute("open_url", {"url": "javascript:alert(1)"}))
+check("open_url execute blocked", out.startswith("Could not open"), out[:80])
+r = c.post("/api/chat", json={"message": "YouTube open koro"})
+check("chat response has actions", r.json().get("actions") == [], r.text[:120])
+jpeg = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * 64 + b"\xff\xd9").decode()
+msg = voice._screen_frame_message(jpeg)
+check("screen frame shape", msg == {"realtimeInput": {"video": {
+    "data": jpeg, "mimeType": "image/jpeg"}}})
+check("screen frame rejects png", voice._screen_frame_message(
+    base64.b64encode(b"\x89PNG" + b"\x00" * 32).decode()) is None)
+check("screen frame rejects bad b64", voice._screen_frame_message("!!!not-b64!!!") is None)
+check("screen frame rejects empty/none",
+      voice._screen_frame_message("") is None and voice._screen_frame_message(None) is None)
+big = base64.b64encode(b"\xff\xd8" + b"\x00" * (voice.MAX_SCREEN_FRAME_BYTES + 1)).decode()
+check("screen frame rejects oversized", voice._screen_frame_message(big) is None)
+instr = setup["systemInstruction"]["parts"][0]["text"]
+check("live instruction screen guidance", "Share screen" in instr and "স্ক্রিন দেখান" in instr)
+check("live instruction open_url", "open_url" in instr)
 r = c.get("/"); check("index serves", r.status_code == 200 and "Talk to Jarvis" in r.text)
+check("index screen share UI", "Share screen / স্ক্রিন দেখান" in r.text
+      and "getDisplayMedia" in r.text and "screen_frame" in r.text)
+check("index open card UI", "showOpenCard" in r.text and "open_url" in r.text)
 print("\n%d failures" % len(fails))
 sys.exit(1 if fails else 0)
