@@ -67,7 +67,7 @@ async def _fetch_one(client: httpx.AsyncClient, source: str, url: str, limit: in
         resp.raise_for_status()
         return _parse(resp.text, source, limit), None
     except Exception as exc:  # one dead feed must not break the rest
-        return [], f"{source}: {type(exc).__name__}"
+        return [], f"{source} এখন পাওয়া যাচ্ছে না"
 
 
 async def fetch_news(category: str = "all", per_feed: int = 6) -> dict:

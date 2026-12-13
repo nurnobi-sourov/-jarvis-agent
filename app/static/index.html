@@ -579,6 +579,68 @@
   @media(max-width:1080px){
     #live2dWrap{height:54dvh;width:min(46dvh,94vw);bottom:56px}
     #live2dFallback{height:50dvh;bottom:56px}}
+
+  /* ===== FINAL polish: filled MYRA core, big Live2D framing, rim glow ===== */
+  :root{--accent:#ff8a5c;--accent2:#ff2a1e;--border:rgba(255,110,80,.28)}
+  button{background:linear-gradient(135deg,#ff6a3d,#e51d12);color:#fff}
+  button.ghost{background:rgba(30,8,6,.45);color:#f0c9bd;border:1px solid rgba(255,110,80,.35)}
+  .logo{background:conic-gradient(from 0deg,#ff2a1e,#ffb454,#ff2a1e);color:#fff;
+    box-shadow:0 0 24px rgba(255,42,30,.55)}
+  .avatar-label{background:linear-gradient(135deg,#ff6a3d,#e51d12);color:#fff;
+    box-shadow:0 8px 26px rgba(255,42,30,.45)}
+  #orb.listening .avatar-label{background:linear-gradient(135deg,#12b5a5,#0e7c86)}
+  #orb.speaking .avatar-label{background:linear-gradient(135deg,#ff4f7a,#e51d12)}
+  .langRow button.active,.tabs button.active{background:linear-gradient(135deg,#ff6a3d,#e51d12);color:#fff}
+  /* filled glowing disc behind the girl (not a hollow ring) */
+  .avatar-photo-wrap::before{top:46%;width:min(70dvh,88%);aspect-ratio:1;border-radius:50%;
+    filter:none;opacity:1;z-index:0;
+    background:
+      repeating-radial-gradient(circle,transparent 0 46px,rgba(255,180,120,.14) 46px 48px,transparent 48px 92px),
+      radial-gradient(circle,rgba(255,214,170,.95) 0%,rgba(255,122,60,.92) 16%,
+        rgba(255,42,30,.88) 38%,rgba(180,16,10,.78) 58%,rgba(90,6,4,.55) 74%,transparent 82%);
+    box-shadow:0 0 70px 18px rgba(255,60,30,.45),0 0 170px 60px rgba(255,42,30,.28),
+      inset 0 0 90px rgba(255,190,130,.55)}
+  #orb.listening .avatar-photo-wrap::before{background:
+      repeating-radial-gradient(circle,transparent 0 46px,rgba(160,255,240,.14) 46px 48px,transparent 48px 92px),
+      radial-gradient(circle,rgba(200,255,248,.95) 0%,rgba(46,230,200,.9) 18%,rgba(14,140,150,.85) 42%,
+        rgba(6,70,90,.7) 64%,transparent 82%);
+    box-shadow:0 0 70px 18px rgba(46,230,200,.4),0 0 170px 60px rgba(46,230,200,.24),
+      inset 0 0 90px rgba(180,255,240,.5)}
+  #orb.thinking .avatar-photo-wrap::before{background:
+      repeating-radial-gradient(circle,transparent 0 46px,rgba(255,220,160,.15) 46px 48px,transparent 48px 92px),
+      radial-gradient(circle,rgba(255,240,200,.95) 0%,rgba(255,180,84,.92) 18%,rgba(255,110,40,.88) 42%,
+        rgba(150,60,8,.72) 64%,transparent 82%);
+    box-shadow:0 0 70px 18px rgba(255,160,60,.45),0 0 170px 60px rgba(255,120,40,.26),
+      inset 0 0 90px rgba(255,220,160,.55)}
+  #orb.speaking .avatar-photo-wrap::before{animation:corePulse 1.15s ease-in-out infinite}
+  .holo-ring{background:none}
+  /* JARVIS fully readable above her head, wide tracking */
+  .avatar-photo-wrap::after{top:11.5%;z-index:1;font-size:clamp(17px,3dvh,30px);
+    letter-spacing:1.05em;text-indent:1.05em;color:#fff;
+    text-shadow:0 0 16px rgba(255,60,30,.95),0 2px 10px rgba(0,0,0,.65)}
+  /* bigger girl: waist/thigh-up framing, clear face, rim glow */
+  #live2dWrap{height:70dvh;width:min(58dvh,96%);bottom:52px;z-index:2}
+  #live2dWrap::before{content:"";position:absolute;left:50%;top:46%;width:88%;aspect-ratio:1;
+    transform:translate(-50%,-50%);border-radius:50%;z-index:0;pointer-events:none;
+    background:radial-gradient(circle,rgba(255,190,150,.5) 0%,rgba(255,90,50,.28) 45%,transparent 72%);
+    filter:blur(14px)}
+  #live2dWrap canvas{position:relative;z-index:1;
+    filter:drop-shadow(0 0 14px rgba(255,150,100,.65)) drop-shadow(0 0 38px rgba(255,60,30,.45))}
+  #live2dFallback{height:68dvh;bottom:52px;
+    filter:drop-shadow(0 0 18px rgba(255,130,80,.6))}
+  /* softer, palette-matched telemetry bars */
+  .card.side h2::after{height:15px;opacity:.38;
+    background:
+      linear-gradient(90deg,#ff6a3d 62%,#ffffff12 62%) 0 0/100% 3px no-repeat,
+      linear-gradient(90deg,#ffb454 38%,#ffffff12 38%) 0 6px/100% 3px no-repeat,
+      linear-gradient(90deg,#2ee6c8 74%,#ffffff12 74%) 0 12px/100% 3px no-repeat}
+  @media(max-width:1080px){
+    #live2dWrap{height:66dvh;width:min(56dvh,96vw);bottom:48px}
+    #live2dFallback{height:62dvh;bottom:48px}
+    .avatar-photo-wrap::before{width:min(64dvh,92vw)}
+    .avatar-photo-wrap::after{top:9%;letter-spacing:.8em;text-indent:.8em}}
+  @media (prefers-reduced-motion:reduce){
+    #orb.speaking .avatar-photo-wrap::before{animation:none!important}}
 </style>
 </head>
 <body>
@@ -912,13 +974,13 @@ async function loadNews(){
   $("#news").innerHTML = '<p class="hint">Loading headlines…</p>';
   try {
     const {items, errors} = await api("/api/news?category=" + newsCat);
-    if (!items.length) { $("#news").innerHTML = '<p class="hint">No headlines fetched. ' + esc(errors.join("; ")) + "</p>"; return; }
+    if (!items.length) { $("#news").innerHTML = '<p class="hint">এখন খবর পাওয়া যাচ্ছে না — একটু পরে আবার চেষ্টা করো।</p>'; return; }
     $("#news").innerHTML = items.slice(0, 5).map(i =>
       `<div class="news-item"><span class="src">${esc(i.source)}</span><br>
        <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>
        ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}</div>`).join("") +
-      (errors.length ? `<p class="hint">Some feeds failed: ${esc(errors.join("; "))}</p>` : "");
-  } catch(e){ $("#news").innerHTML = '<p class="hint">News failed: ' + esc(e.message) + "</p>"; }
+      (errors.length ? '<p class="hint">কিছু source এখন পাওয়া যাচ্ছে না।</p>' : "");
+  } catch(e){ $("#news").innerHTML = '<p class="hint">এখন খবর পাওয়া যাচ্ছে না — একটু পরে আবার চেষ্টা করো।</p>'; }
 }
 document.querySelectorAll(".tabs button[data-cat]").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button[data-cat]").forEach(x => x.classList.remove("active"));
@@ -930,8 +992,8 @@ $("#newsRefresh").onclick = loadNews;
 async function loadNotes(){
   try {
     const r = await api("/api/notes");
-    $("#notesView").textContent = r.content || "No notes yet.";
-  } catch(e){ $("#notesView").textContent = "Notes failed: " + e.message; }
+    $("#notesView").textContent = r.content || "এখনো কোনো note নেই। Jarvis-কে কিছু মনে রাখতে বলো।";
+  } catch(e){ $("#notesView").textContent = "Note এখন দেখা যাচ্ছে না — একটু পরে আবার চেষ্টা করো।"; }
 }
 $("#noteForm").onsubmit = async e => {
   e.preventDefault();
@@ -1342,9 +1404,9 @@ wrap.style.transform=`perspective(700px) rotateY(${x}deg) rotateX(${y}deg)`;});}
     const w=wrap.clientWidth, h=wrap.clientHeight;
     if(!w||!h) return;
     // waist-up framing: model taller than canvas, legs below the fold, head at top
-    const scale=Math.min(w/model.internalModel.width, h/model.internalModel.height)*1.28;
+    const scale=Math.min(w/model.internalModel.width, h/model.internalModel.height)*1.52;
     model.scale.set(scale);
-    model.x=w/2; model.y=h*1.30;
+    model.x=w/2; model.y=h*1.50;
   }
   PIXI.live2d.Live2DModel.from(MODEL).then(m=>{
     model=m;

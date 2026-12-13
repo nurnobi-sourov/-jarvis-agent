@@ -144,7 +144,7 @@ async def fetch_url(url: str) -> str:
             resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; JarvisAgent/0.1)"})
             resp.raise_for_status()
     except Exception as exc:
-        return f"Fetch failed: {type(exc).__name__}: {exc}"
+        return "ওই page-টা এখন খোলা যাচ্ছে না। একটু পরে আবার চেষ্টা করতে বলো।"
     # Re-check the final URL after redirects.
     ok, reason = await asyncio.to_thread(_is_public_url, str(resp.url))
     if not ok:
@@ -174,7 +174,7 @@ def _safe_note_name(name: str) -> str:
 def list_notes() -> str:
     files = sorted(notes_dir().glob("*.md"))
     if not files:
-        return "Second brain is empty. No notes yet."
+        return "এখনো কোনো note নেই।"
     return "\n".join(f"- {f.stem}" for f in files)
 
 
@@ -185,7 +185,7 @@ def read_notes(name: str = "memory") -> str:
         legacy = config.data_dir() / "notes.md"
         if name in ("memory", "") and legacy.exists():
             return _truncate(legacy.read_text(encoding="utf-8", errors="replace"))
-        return f"No note called '{name}'. Use list_notes to see what exists."
+        return "ওই নামে এখনো কোনো note নেই — নতুন করে মনে রাখতে বললেই তৈরি হয়ে যাবে।"
     return _truncate(path.read_text(encoding="utf-8", errors="replace"))
 
 
