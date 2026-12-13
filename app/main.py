@@ -184,6 +184,10 @@ def save_settings(body: SettingsBody, request: Request):
 # ---- chat / agent ---------------------------------------------------------
 class ChatBody(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    # Long-term memory lives in the browser (localStorage) because free
+    # hosting has no persistent disk; it rides along with each request and
+    # is sanitized/capped server-side before entering the prompt.
+    memories: list = Field(default_factory=list, max_length=200)
 
 
 @app.get("/api/messages")
@@ -196,7 +200,7 @@ def get_messages(request: Request):
 async def chat(body: ChatBody, request: Request):
     require_auth(request)
     db.add_message("user", body.message.strip())
-    result = await agent.run_agent(body.message.strip())
+    result = await agent.run_agent(body.message.strip(), body.memories)
     saved = db.add_message("assistant", result["reply"], status=result["status"])
     return {"reply": result["reply"], "status": result["status"],
             "tools_used": result["tools_used"],

@@ -6,7 +6,11 @@
 <title>Jarvis — Personal Dashboard</title>
 <style>
   :root{--bg:#0b1020;--card:#151b31;--card2:#1b2340;--text:#e8ecf8;--muted:#9aa6c7;--accent:#4cc9f0;--accent2:#7b61ff;--ok:#2ee6a8;--warn:#ffb454;--danger:#ff6b81;--border:#26305a}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1d2a5e 0,var(--bg) 55%);color:var(--text);min-height:100vh}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;
+    background:radial-gradient(900px 520px at 85% -10%,#3a2a7a88 0,transparent 55%),
+               radial-gradient(800px 500px at -10% 30%,#0e4d6488 0,transparent 55%),
+               radial-gradient(700px 600px at 50% 115%,#5e1d4e66 0,transparent 60%),var(--bg);
+    background-attachment:fixed;color:var(--text);min-height:100vh}
   header{display:flex;align-items:center;gap:12px;padding:16px 20px;flex-wrap:wrap;max-width:1280px;margin:auto}
   .logo{width:42px;height:42px;border-radius:50%;background:conic-gradient(from 0deg,var(--accent),var(--accent2),var(--accent));display:grid;place-items:center;font-weight:800;color:#08101f;box-shadow:0 0 24px #4cc9f066}
   h1{font-size:20px;margin:0} .sub{color:var(--muted);font-size:13px}
@@ -15,17 +19,52 @@
   button:disabled{opacity:.55;cursor:wait}
   main{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;padding:0 20px 24px;max-width:1280px;margin:auto}
   @media(max-width:900px){main{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .card{background:linear-gradient(160deg,#1b2340cc,#121830d9);border:1px solid #ffffff1f;border-radius:20px;padding:16px;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 18px 44px #00000055, inset 0 1px 0 #ffffff14}
   .card h2{margin:0 0 12px;font-size:16px}
-  /* voice orb */
-  #voiceCard{text-align:center}
-  #orb{width:132px;height:132px;margin:8px auto;border-radius:50%;cursor:pointer;border:0;
-    background:radial-gradient(circle at 35% 35%,#bdefff,var(--accent) 38%,var(--accent2) 78%,#2a1a6e);
-    box-shadow:0 0 42px #4cc9f055, inset 0 0 32px #ffffff44;transition:transform .15s, box-shadow .3s}
-  #orb:hover{transform:scale(1.04)}
-  #orb.listening{animation:pulse 1.6s ease-in-out infinite}
-  #orb.speaking{animation:pulse .55s ease-in-out infinite;box-shadow:0 0 64px #7b61ff88, inset 0 0 32px #ffffff66}
-  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+  /* floating avatar (tap-to-talk) */
+  #voiceCard{text-align:center;overflow:hidden;position:relative;
+    background:radial-gradient(420px 320px at 50% 0%,#7b61ff33 0,transparent 65%),
+               linear-gradient(160deg,#1e2750cc,#121830d9)}
+  #orb{display:block;width:min(300px,82vw);margin:2px auto 4px;padding:0;background:none;border:0;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;--look-x:0px;--look-y:0px}
+  #orb:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:24px}
+  #orb svg{width:100%;height:auto;display:block;overflow:visible;
+    filter:drop-shadow(0 22px 34px #00000066)}
+  #orb .avatar-float{animation:floaty 5.2s ease-in-out infinite}
+  #orb .avatar-shadow{animation:shadowPulse 5.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+  @keyframes shadowPulse{0%,100%{transform:scaleX(1);opacity:.5}50%{transform:scaleX(.82);opacity:.32}}
+  #orb .halo{transform-box:fill-box;transform-origin:center;opacity:.65;transition:opacity .3s}
+  #orb.listening .halo{opacity:1;animation:haloPulse 1.7s ease-in-out infinite}
+  #orb.thinking .halo{opacity:1;animation:haloSpin 2.6s linear infinite}
+  @keyframes haloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+  @keyframes haloSpin{to{transform:rotate(360deg)}}
+  #orb .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
+  @keyframes blink{0%,93%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.08)}97.5%{transform:scaleY(1)}}
+  #orb .iris{transform:translate(var(--look-x),var(--look-y));transition:transform .18s ease-out}
+  #orb.thinking .iris{transform:translate(var(--look-x),-3px)}
+  #orb .mouth-open{transform-box:fill-box;transform-origin:center;transform:scaleY(.12);opacity:0}
+  #orb .mouth-smile{transition:opacity .15s}
+  #orb.speaking .mouth-open{opacity:1;animation:talk .3s ease-in-out infinite alternate}
+  #orb.speaking .mouth-smile{opacity:.25}
+  @keyframes talk{from{transform:scaleY(.25)}to{transform:scaleY(1.45)}}
+  #orb .head{transform-box:fill-box;transform-origin:50% 85%}
+  #orb.speaking .head{animation:headBob 1.15s ease-in-out infinite}
+  #orb.listening .head{animation:headTilt 3.4s ease-in-out infinite}
+  @keyframes headBob{0%,100%{transform:rotate(0deg) translateY(0)}50%{transform:rotate(1.1deg) translateY(1.6px)}}
+  @keyframes headTilt{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-1.6deg)}}
+  #orb .sparkle{animation:twinkle 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+  #orb .sparkle.s2{animation-delay:1s} #orb .sparkle.s3{animation-delay:2s}
+  @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+  .avatar-label{display:inline-block;margin-top:2px;padding:9px 22px;border-radius:999px;font-size:16px;font-weight:800;
+    color:#08101f;background:linear-gradient(135deg,var(--accent),#b388ff);box-shadow:0 8px 26px #7b61ff66;transition:transform .15s}
+  #orb:hover .avatar-label{transform:scale(1.05)}
+  #orb.listening .avatar-label{background:linear-gradient(135deg,var(--ok),var(--accent))}
+  #orb.speaking .avatar-label{background:linear-gradient(135deg,#ff9ecb,#b388ff)}
+  @media (prefers-reduced-motion:reduce){
+    #orb .avatar-float,#orb .avatar-shadow,#orb .eye,#orb .sparkle,
+    #orb.speaking .head,#orb.listening .head,#orb.listening .halo{animation:none}}
   #voiceStatus{color:var(--muted);font-size:14px;min-height:20px}
   #screenBtn{margin-top:12px;padding:11px 22px;border-radius:999px;font-size:15px}
   #screenBtn.sharing{background:linear-gradient(135deg,#ff6b81,#ffb454)}
@@ -66,6 +105,12 @@
   #login .box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:28px;width:min(360px,92vw);text-align:center}
   .hidden{display:none!important} .err{color:var(--danger);font-size:13.5px;min-height:18px}
   .stack{display:flex;flex-direction:column;gap:16px}
+  .memory-item{display:flex;gap:8px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid #202a4d;font-size:14px;line-height:1.45}
+  .memory-item span{flex:1} .memory-item button{padding:3px 9px;border-radius:8px}
+  .memory-cat{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);font-weight:800}
+  #memoryList{max-height:240px;overflow-y:auto}
+  .mem-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .mem-actions button{padding:7px 12px;border-radius:999px;font-size:13px}
   #notesView{white-space:pre-wrap;font-size:13.5px;color:var(--muted);max-height:180px;overflow-y:auto;line-height:1.55}
 </style>
 </head>
@@ -93,8 +138,111 @@
   <div class="stack">
     <section class="card" id="voiceCard">
       <h2>🎙️ Talk to Jarvis / সরাসরি কথা বলুন</h2>
-      <button id="orb" title="Tap to talk / tap to stop" aria-label="Talk to Jarvis" style="color:#fff;font-size:17px;font-weight:700;line-height:1.35;padding:14px">🎙️<br>Tap to talk<br>কথা বলুন</button>
-      <div id="voiceStatus">উপরের বড় গোল button-টায় tap করে সরাসরি কথা বলুন — বাংলা বা English। Jarvis-কে মাঝপথে থামিয়েও কথা বলা যাবে।</div>
+      <button id="orb" title="Tap to talk / tap to stop" aria-label="Talk to Jarvis">
+        <svg viewBox="0 0 320 366" role="img" aria-label="Jarvis avatar">
+          <defs>
+            <radialGradient id="avGlow" cx="50%" cy="42%" r="55%">
+              <stop offset="0%" stop-color="#7b61ff" stop-opacity=".38"/>
+              <stop offset="65%" stop-color="#4cc9f0" stop-opacity=".14"/>
+              <stop offset="100%" stop-color="#4cc9f0" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="avHair" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5b3a6e"/><stop offset="45%" stop-color="#3a2450"/>
+              <stop offset="100%" stop-color="#241536"/>
+            </linearGradient>
+            <linearGradient id="avHairShine" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#c9a7eb" stop-opacity=".85"/>
+              <stop offset="100%" stop-color="#c9a7eb" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="avSkin" cx="50%" cy="38%" r="72%">
+              <stop offset="0%" stop-color="#ffe9dc"/><stop offset="70%" stop-color="#f7cdb2"/>
+              <stop offset="100%" stop-color="#eda87f"/>
+            </radialGradient>
+            <radialGradient id="avBlush" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff8fab" stop-opacity=".65"/>
+              <stop offset="100%" stop-color="#ff8fab" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="avIris" cx="42%" cy="38%" r="68%">
+              <stop offset="0%" stop-color="#b388ff"/><stop offset="55%" stop-color="#5e35b1"/>
+              <stop offset="100%" stop-color="#311b63"/>
+            </radialGradient>
+            <linearGradient id="avDress" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#26c6da"/><stop offset="55%" stop-color="#5e6ee8"/>
+              <stop offset="100%" stop-color="#8e4ec6"/>
+            </linearGradient>
+            <linearGradient id="avHalo" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4cc9f0"/><stop offset="55%" stop-color="#b388ff"/>
+              <stop offset="100%" stop-color="#ff9ecb"/>
+            </linearGradient>
+          </defs>
+          <circle cx="160" cy="168" r="146" fill="url(#avGlow)"/>
+          <ellipse class="avatar-shadow" cx="160" cy="350" rx="82" ry="11" fill="#000"/>
+          <g class="avatar-float">
+            <circle class="halo" cx="160" cy="162" r="128" fill="none"
+                    stroke="url(#avHalo)" stroke-width="3" stroke-dasharray="4 14" stroke-linecap="round"/>
+            <path class="sparkle" d="M42 92l3.2 8.8L54 104l-8.8 3.2L42 116l-3.2-8.8L30 104l8.8-3.2z" fill="#ffe082"/>
+            <path class="sparkle s2" d="M278 70l2.6 7.2 7.2 2.6-7.2 2.6-2.6 7.2-2.6-7.2-7.2-2.6 7.2-2.6z" fill="#b3e5fc"/>
+            <path class="sparkle s3" d="M288 196l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z" fill="#f8bbd0"/>
+            <!-- back hair -->
+            <path d="M160 34c64 0 102 48 100 118-1 58 14 96 4 140-4 18-30 16-36-2-5-16-4-34-6-52H98c-2 18-1 36-6 52-6 18-32 20-36 2-10-44 5-82 4-140C58 82 96 34 160 34z" fill="url(#avHair)"/>
+            <!-- shoulders / dress -->
+            <path d="M58 366c6-52 44-82 102-82s96 30 102 82z" fill="url(#avDress)"/>
+            <path d="M58 366c6-52 44-82 102-82s96 30 102 82z" fill="#ffffff" opacity=".07"/>
+            <path d="M126 290c10 16 22 24 34 24s24-8 34-24c-11-4-22-6-34-6s-23 2-34 6z" fill="url(#avSkin)"/>
+            <!-- neck -->
+            <path d="M144 222h32v44c0 12-7 20-16 20s-16-8-16-20z" fill="#f0b98f"/>
+            <path d="M144 222h32v16c-10 7-22 7-32 0z" fill="#dd9668" opacity=".55"/>
+            <g class="head">
+              <circle cx="87" cy="162" r="14" fill="url(#avSkin)"/>
+              <circle cx="233" cy="162" r="14" fill="url(#avSkin)"/>
+              <circle cx="87" cy="182" r="4.5" fill="#ffd54f"/><circle cx="233" cy="182" r="4.5" fill="#ffd54f"/>
+              <ellipse cx="160" cy="156" rx="73" ry="85" fill="url(#avSkin)"/>
+              <ellipse cx="111" cy="192" rx="19" ry="11" fill="url(#avBlush)"/>
+              <ellipse cx="209" cy="192" rx="19" ry="11" fill="url(#avBlush)"/>
+              <!-- brows -->
+              <path d="M104 132c10-7 26-8 37-2" fill="none" stroke="#4a2c3d" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M179 130c11-6 27-5 37 2" fill="none" stroke="#4a2c3d" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- eyes -->
+              <g class="eye">
+                <ellipse cx="123" cy="152" rx="18" ry="12" fill="#fff"/>
+                <g class="iris"><circle cx="123" cy="152" r="9.5" fill="url(#avIris)"/>
+                  <circle cx="123" cy="152" r="4.4" fill="#170b2e"/>
+                  <circle cx="119.5" cy="148" r="3" fill="#fff"/><circle cx="127" cy="156" r="1.6" fill="#fff" opacity=".9"/></g>
+                <path d="M105 150c7-10 29-11 36-1" fill="none" stroke="#33203a" stroke-width="4" stroke-linecap="round"/>
+                <path d="M105 150l-6-4M141 149l6-5" stroke="#33203a" stroke-width="3.4" stroke-linecap="round"/>
+              </g>
+              <g class="eye">
+                <ellipse cx="197" cy="152" rx="18" ry="12" fill="#fff"/>
+                <g class="iris"><circle cx="197" cy="152" r="9.5" fill="url(#avIris)"/>
+                  <circle cx="197" cy="152" r="4.4" fill="#170b2e"/>
+                  <circle cx="193.5" cy="148" r="3" fill="#fff"/><circle cx="201" cy="156" r="1.6" fill="#fff" opacity=".9"/></g>
+                <path d="M179 149c7-10 29-9 36 1" fill="none" stroke="#33203a" stroke-width="4" stroke-linecap="round"/>
+                <path d="M179 149l-6-5M215 150l6-4" stroke="#33203a" stroke-width="3.4" stroke-linecap="round"/>
+              </g>
+              <!-- nose + mouth -->
+              <path d="M161 164c3 10 5 17 1 23-2 3-6 4-10 2" fill="none" stroke="#d98d5f" stroke-width="3.2" stroke-linecap="round"/>
+              <ellipse class="mouth-open" cx="160" cy="219" rx="13" ry="8" fill="#7c2d43"/>
+              <path class="mouth-smile" d="M140 213c7 9 14 13 20 13s13-4 20-13c-7 3-13 4-20 4s-13-1-20-4z" fill="#e2607e"/>
+              <path d="M146 211c5-3 10-3 14 1 4-4 9-4 14-1-4 4-9 6-14 6s-10-2-14-6z" fill="#f28ba0"/>
+              <!-- front hair -->
+              <path d="M84 158C72 66 112 30 160 30s88 36 76 128c-4-44-18-70-40-82 10 18 14 36 12 54-14-40-34-58-48-58s-34 18-48 58c-2-18 2-36 12-54-22 12-36 38-40 82z" fill="url(#avHair)"/>
+              <path d="M96 92c14-34 40-50 64-52-26 8-48 28-58 58z" fill="url(#avHairShine)"/>
+              <path d="M84 150c-4 44 2 82 14 112 3 8 16 6 17-3 2-38-4-76-16-106z" fill="url(#avHair)"/>
+              <path d="M236 150c4 44-2 82-14 112-3 8-16 6-17-3-2-38 4-76 16-106z" fill="url(#avHair)"/>
+              <!-- hairpin -->
+              <g transform="translate(222 84)">
+                <path d="M0-11l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffd54f"/>
+                <circle r="3.2" fill="#fff3e0"/>
+              </g>
+            </g>
+            <!-- necklace -->
+            <path d="M132 296c8 14 18 21 28 21s20-7 28-21" fill="none" stroke="#ffd54f" stroke-width="3" stroke-linecap="round"/>
+            <path d="M160 314l4.5 9-4.5 9-4.5-9z" fill="#4cc9f0"/>
+          </g>
+        </svg>
+        <span class="avatar-label">🎙️ Tap to talk · কথা বলুন</span>
+      </button>
+      <div id="voiceStatus">Jarvis-কে tap করে সরাসরি কথা বলুন — বাংলা বা English। মাঝপথে থামিয়েও কথা বলা যাবে।</div>
       <div><button id="screenBtn" class="ghost">🖥️ Share screen / স্ক্রিন দেখান</button></div>
       <video id="screenPreview" class="hidden" muted playsinline></video>
       <div id="screenStatus"></div>
@@ -148,6 +296,26 @@
         <input id="noteInput" placeholder="Remember this…" autocomplete="off">
         <button type="submit">Save</button>
       </form>
+    </section>
+
+    <section class="card" id="memoryCard">
+      <h2>💭 Jarvis memory / যা মনে রেখেছে</h2>
+      <p class="hint">Jarvis নিজে থেকেই গুরুত্বপূর্ণ কথা মনে রাখে — পছন্দ, সিদ্ধান্ত,
+        চলমান কাজ। Memory এই browser-এই থাকে (localStorage), তাই server restart
+        হলেও হারায় না। অন্য device-এ নিতে Export → Import করুন।</p>
+      <div id="memoryList"><p class="hint">Loading…</p></div>
+      <form class="row" id="memoryForm">
+        <input id="memoryInput" placeholder="Jarvis-কে মনে রাখতে বলুন… / Teach Jarvis something" autocomplete="off">
+        <button type="submit">Remember</button>
+      </form>
+      <div class="mem-actions">
+        <button class="ghost" id="memoryExport" type="button">⬇ Export</button>
+        <button class="ghost" id="memoryCopy" type="button">📋 Copy</button>
+        <button class="ghost" id="memoryImportBtn" type="button">⬆ Import</button>
+        <button class="ghost" id="memoryClear" type="button">🗑 Clear all</button>
+        <input type="file" id="memoryFile" accept="application/json,.json" class="hidden">
+      </div>
+      <p class="hint" id="memoryStatus"></p>
     </section>
 
     <section class="card">
@@ -204,6 +372,95 @@ $("#loginBtn").onclick = login;
 $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
 $("#logoutBtn").onclick = async () => { stopVoice(); stopScreenShare(); await fetch("/api/logout", {method:"POST"}); showLogin(); };
 
+
+/* ---------- long-term memory (browser localStorage = durable copy) ---------- */
+const MEMORY_KEY = "jarvis_memories_v1";
+function loadMemories(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter(m => m && typeof m.text === "string" && m.text.trim()) : [];
+  } catch(e){ return []; }
+}
+function saveMemories(list){
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(list.slice(-100))); } catch(e){}
+  renderMemories();
+}
+function renderMemories(){
+  const list = loadMemories(), box = $("#memoryList");
+  if (!box) return;
+  box.innerHTML = list.length ? "" :
+    '<p class="hint">এখনো কিছু মনে রাখেনি। কথা বলার সময় গুরুত্বপূর্ণ কথা নিজে থেকেই মনে রাখবে, ' +
+    'অথবা নিচে লিখে শেখান। / Nothing remembered yet.</p>';
+  list.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "memory-item";
+    const when = m.created_at ? new Date(m.created_at).toLocaleDateString("en-GB") : "";
+    div.innerHTML = `<span><span class="memory-cat">${esc(m.category || "fact")}</span><br>${esc(m.text)}
+      ${when ? `<br><span class="hint">${esc(when)}</span>` : ""}</span>
+      <button class="ghost" title="Forget this">✕</button>`;
+    div.querySelector("button").onclick = () => {
+      saveMemories(loadMemories().filter(x => x.id !== m.id));
+      $("#memoryStatus").textContent = "ভুলে গেছে / Forgotten.";
+    };
+    box.appendChild(div);
+  });
+}
+function addMemory(entry, notifyVoice){
+  if (!entry || !entry.text) return false;
+  const list = loadMemories();
+  const norm = entry.text.trim().toLowerCase();
+  if (list.some(m => m.text.trim().toLowerCase() === norm)) return false;
+  list.push({id: entry.id || ("m" + Date.now().toString(36)),
+             text: entry.text.trim().slice(0, 500),
+             category: entry.category || "fact",
+             created_at: entry.created_at || new Date().toISOString()});
+  saveMemories(list);
+  if (notifyVoice && typeof voiceWs !== "undefined" && voiceWs &&
+      voiceWs.readyState === WebSocket.OPEN)
+    voiceWs.send(JSON.stringify({type: "memory_update", memory: entry}));
+  return true;
+}
+$("#memoryForm").onsubmit = e => {
+  e.preventDefault();
+  const text = $("#memoryInput").value.trim(); if (!text) return;
+  $("#memoryInput").value = "";
+  addMemory({text, category: "fact"}, true);
+  $("#memoryStatus").textContent = "মনে রেখেছে / Remembered ✔";
+};
+$("#memoryExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(
+    {app: "jarvis-agent", version: 1, memories: loadMemories()}, null, 2)],
+    {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "jarvis-memory.json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("#memoryCopy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(loadMemories(), null, 2));
+    $("#memoryStatus").textContent = "Copied ✔ — অন্য device-এ Import করে paste করুন।";
+  } catch(e){ $("#memoryStatus").textContent = "Copy failed: " + e.message; }
+};
+$("#memoryImportBtn").onclick = () => $("#memoryFile").click();
+$("#memoryFile").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const items = Array.isArray(data) ? data : data.memories;
+    if (!Array.isArray(items)) throw new Error("not a Jarvis memory file");
+    let added = 0;
+    items.forEach(m => { if (addMemory(
+      typeof m === "string" ? {text: m} : m, false)) added++; });
+    $("#memoryStatus").textContent = `Imported ${added} memories ✔`;
+  } catch(err){ $("#memoryStatus").textContent = "Import failed: " + err.message; }
+};
+$("#memoryClear").onclick = () => {
+  if (!confirm("Jarvis-এর সব memory মুছে ফেলবেন? / Forget everything?")) return;
+  saveMemories([]);
+  $("#memoryStatus").textContent = "সব memory মুছে গেছে / All memories cleared.";
+};
+
 /* ---------- text chat ---------- */
 function addMsg(role, content, meta=""){
   const div = document.createElement("div");
@@ -226,10 +483,14 @@ $("#chatForm").onsubmit = async e => {
   const thinking = addMsg("assistant", "Thinking…");
   $("#sendBtn").disabled = true;
   try {
-    const r = await api("/api/chat", {method:"POST", body: JSON.stringify({message: text})});
+    const r = await api("/api/chat", {method:"POST", body: JSON.stringify({message: text, memories: loadMemories()})});
     thinking.innerHTML = esc(r.reply) +
       (r.tools_used?.length ? `<span class="meta">tools used: ${esc(r.tools_used.join(", "))}</span>` : "");
-    (r.actions || []).forEach(a => { if (a.type === "open_url") showOpenCard(a.url, a.title); });
+    (r.actions || []).forEach(a => {
+      if (a.type === "open_url") showOpenCard(a.url, a.title);
+      if (a.type === "remember" && addMemory(a.memory, false))
+        $("#memoryStatus").textContent = "💭 মনে রেখেছে / Remembered: " + a.memory.text;
+    });
   } catch(err){ thinking.textContent = "Error: " + err.message; }
   $("#sendBtn").disabled = false;
   $("#messages").scrollTop = $("#messages").scrollHeight;
@@ -349,9 +610,9 @@ $("#saveSettings").onclick = async () => {
 document.querySelectorAll("#langRow button").forEach(b => b.onclick = async () => {
   $("#language").value = b.dataset.lang;
   try { await saveSettingsFromForm(); } catch(e){ alert(e.message); return; }
-  setVoiceStatus(b.dataset.lang === "bn" ? "ভাষা: বাংলা। Orb-এ tap করে কথা বলুন।"
-    : b.dataset.lang === "en" ? "Language: English. Tap the orb to talk."
-    : "Language: Auto — Jarvis matches you. Tap the orb to talk.");
+  setVoiceStatus(b.dataset.lang === "bn" ? "ভাষা: বাংলা। Jarvis-কে tap করে কথা বলুন।"
+    : b.dataset.lang === "en" ? "Language: English. Tap Jarvis to talk."
+    : "Language: Auto — Jarvis matches you. Tap her to talk.");
 });
 
 /* ---------- voice (Gemini Live via server proxy) ---------- */
@@ -404,6 +665,8 @@ async function startVoice(){
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   voiceWs = new WebSocket(`${proto}//${location.host}/ws/voice`);
   voiceWs.binaryType = "arraybuffer";
+  voiceWs.onopen = () => voiceWs.send(JSON.stringify(
+    {type: "memories", memories: loadMemories()}));
   voiceWs.onmessage = ev => {
     if (ev.data instanceof ArrayBuffer) { playPcm24k(ev.data); return; }
     let msg; try { msg = JSON.parse(ev.data); } catch(e){ return; }
@@ -414,9 +677,13 @@ async function startVoice(){
       if (screenStream) sendScreenState(true);
     } else if (msg.type === "transcript") addTranscript(msg.who, msg.text);
     else if (msg.type === "interrupted") flushPlayback();
-    else if (msg.type === "tool") setVoiceStatus("Working… (" + msg.name + ")");
+    else if (msg.type === "tool") { orb.classList.add("thinking"); setVoiceStatus("Working… (" + msg.name + ")"); }
+    else if (msg.type === "remember") {
+      if (addMemory(msg.memory, false))
+        setVoiceStatus("💭 মনে রেখেছি / Remembered: " + msg.memory.text);
+    }
     else if (msg.type === "open_url") showOpenCard(msg.url, msg.title);
-    else if (msg.type === "turn_complete") { loadTodos(); loadNotes(); }
+    else if (msg.type === "turn_complete") { orb.classList.remove("thinking"); loadTodos(); loadNotes(); }
     else if (msg.type === "reconnecting") setVoiceStatus(msg.message);
     else if (msg.type === "error") { setVoiceStatus(msg.message); stopVoice(true); }
     else if (msg.type === "closed") { setVoiceStatus(msg.message); stopVoice(true); }
@@ -455,8 +722,8 @@ function stopVoice(silent){
   if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; }
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   flushPlayback();
-  orb.classList.remove("listening", "speaking");
-  if (!silent) setVoiceStatus("Tap the orb and speak — Bengali or English. You can interrupt Jarvis anytime.");
+  orb.classList.remove("listening", "speaking", "thinking");
+  if (!silent) setVoiceStatus("Jarvis-কে tap করে সরাসরি কথা বলুন — বাংলা বা English। মাঝপথে থামিয়েও কথা বলা যাবে।");
   if (typeof updateScreenUi === "function") updateScreenUi();
 }
 orb.onclick = () => { voiceWs ? stopVoice() : startVoice(); };
@@ -494,7 +761,7 @@ function updateScreenUi(){
   screenVideo.classList.toggle("hidden", !on);
   setScreenStatus(on
     ? (voiceWs ? "● Screen sharing ON — Jarvis আপনার স্ক্রিন দেখতে পাচ্ছে।"
-               : "● Screen sharing ON — এখন উপরের orb-এ tap করে কথা বলুন, Jarvis স্ক্রিন দেখবে।")
+               : "● Screen sharing ON — এখন Jarvis-কে tap করে কথা বলুন, সে স্ক্রিন দেখবে।")
     : "");
 }
 async function startScreenShare(){
@@ -517,7 +784,7 @@ async function startScreenShare(){
   sendScreenState(true);
   updateScreenUi();
   if (!voiceWs)
-    setVoiceStatus("স্ক্রিন share হচ্ছে — এখন orb-এ tap করে কথা বলুন, Jarvis স্ক্রিন দেখে guide করবে।");
+    setVoiceStatus("স্ক্রিন share হচ্ছে — এখন Jarvis-কে tap করে কথা বলুন, সে স্ক্রিন দেখে guide করবে।");
   screenTimer = setInterval(captureScreenFrame, 1000);
   captureScreenFrame();
 }
@@ -553,6 +820,21 @@ function stopScreenShare(fromBrowser){
 }
 screenBtn.onclick = () => { screenStream ? stopScreenShare() : startScreenShare(); };
 
+
+/* ---------- avatar eyes follow the cursor / touch ---------- */
+function avatarLook(clientX, clientY){
+  const r = orb.getBoundingClientRect();
+  const dx = (clientX - (r.left + r.width / 2)) / Math.max(r.width, 1);
+  const dy = (clientY - (r.top + r.height * 0.42)) / Math.max(r.height, 1);
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  orb.style.setProperty("--look-x", clamp(dx * 9, 5).toFixed(1) + "px");
+  orb.style.setProperty("--look-y", clamp(dy * 7, 3.5).toFixed(1) + "px");
+}
+document.addEventListener("pointermove", e => avatarLook(e.clientX, e.clientY), {passive: true});
+document.addEventListener("touchmove", e => {
+  if (e.touches[0]) avatarLook(e.touches[0].clientX, e.touches[0].clientY);
+}, {passive: true});
+
 function tick(){
   $("#clock").textContent = new Date().toLocaleString("en-GB",
     {timeZone:"Asia/Dhaka", weekday:"long", day:"numeric", month:"long", hour:"numeric", minute:"2-digit"}) + " · Dhaka";
@@ -563,8 +845,9 @@ async function init(){
   try { await api("/api/me"); }
   catch(e){ return; }
   hideLogin();
-  loadMessages(); loadTodos(); loadNews(); loadSettings(); loadNotes();
+  loadMessages(); loadTodos(); loadNews(); loadSettings(); loadNotes(); renderMemories();
 }
+renderMemories();
 init();
 </script>
 </body>

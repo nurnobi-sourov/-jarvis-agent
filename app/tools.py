@@ -1,6 +1,7 @@
 """Agent tools. Safe by default: no shell/command execution in v1."""
 import asyncio
 import ipaddress
+import uuid
 import re
 import socket
 from datetime import datetime
@@ -13,6 +14,15 @@ import httpx
 from . import config, db, news
 
 MAX_TOOL_OUTPUT = 6000
+
+# Long-term memory (phase 3). The browser's localStorage copy is the durable
+# one on free hosting (no persistent disk); the server only receives the
+# entries per session to inject into the prompt, and mirrors new ones into
+# the second-brain notes as a secondary copy.
+MAX_MEMORIES = 100
+MAX_MEMORY_CHARS = 500
+MAX_MEMORY_CONTEXT_CHARS = 6000
+MEMORY_CATEGORIES = ("fact", "preference", "project", "decision", "person", "other")
 
 
 def _truncate(text: str) -> str:
@@ -187,6 +197,114 @@ def append_note(text: str, name: str = "memory") -> str:
     return f"Saved to note '{path.stem}'."
 
 
+# ---- long-term memory ------------------------------------------------------
+def clean_memory_text(text: object) -> str:
+    """One memory entry: single line, no control chars, capped length."""
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    cleaned = "".join(ch for ch in cleaned if ord(ch) >= 32)
+    return cleaned[:MAX_MEMORY_CHARS].strip()
+
+
+def make_memory_entry(text: object, category: object = "fact") -> dict | None:
+    cleaned = clean_memory_text(text)
+    if not cleaned:
+        return None
+    cat = str(category or "fact").strip().lower()
+    if cat not in MEMORY_CATEGORIES:
+        cat = "other"
+    return {
+        "id": uuid.uuid4().hex[:12],
+        "text": cleaned,
+        "category": cat,
+        "created_at": datetime.now(ZoneInfo(config.timezone_name())).isoformat(timespec="seconds"),
+    }
+
+
+def sanitize_memories(raw: object) -> list[dict]:
+    """Validate memory entries sent by the browser. Never trust them raw:
+    cap count/length, drop junk and exact duplicates (case-insensitive)."""
+    if not isinstance(raw, list):
+        return []
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in raw:
+        if isinstance(item, dict):
+            text, category = item.get("text"), item.get("category", "fact")
+            entry_id, created = item.get("id"), item.get("created_at")
+        elif isinstance(item, str):
+            text, category, entry_id, created = item, "fact", None, None
+        else:
+            continue
+        entry = make_memory_entry(text, category)
+        if entry is None:
+            continue
+        key = entry["text"].lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if isinstance(entry_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", entry_id):
+            entry["id"] = entry_id
+        if isinstance(created, str) and len(created) <= 40:
+            entry["created_at"] = created
+        out.append(entry)
+        if len(out) >= MAX_MEMORIES:
+            break
+    return out
+
+
+def memory_context(memories: list[dict] | None) -> str:
+    """Prompt block with everything Jarvis remembers about the owner."""
+    entries = sanitize_memories(memories or [])
+    if not entries:
+        return (
+            "Long-term memory: nothing saved yet. When the owner shares "
+            "important facts, preferences, decisions, people, or ongoing "
+            "projects, save them with the remember tool so future "
+            "conversations feel continuous."
+        )
+    lines, total = [], 0
+    for e in entries:
+        line = f"- [{e['category']}] {e['text']}"
+        if total + len(line) > MAX_MEMORY_CONTEXT_CHARS:
+            lines.append("- (older memories omitted for space)")
+            break
+        lines.append(line)
+        total += len(line)
+    return (
+        "Long-term memory — things you remember about your owner from "
+        "earlier conversations:\n" + "\n".join(lines) + "\n"
+        "Use this naturally: greet them with relevant context when it fits "
+        "(e.g. ask how an ongoing project is going), prefer their saved "
+        "preferences without being asked again, and never recite the whole "
+        "list unprompted. If a memory seems outdated, gently confirm."
+    )
+
+
+MEMORY_INSTRUCTION = (
+    "Memory: proactively call the remember tool whenever the owner shares "
+    "something worth keeping across conversations — their name, family, "
+    "work, preferences (language, voice, style), decisions, ongoing "
+    "projects and their status, important dates, likes/dislikes. Also "
+    "remember when they explicitly say 'মনে রাখো' / 'remember this'. Do "
+    "not save trivial chatter, one-off questions, passwords, API keys, or "
+    "anything secret. One clear fact per remember call, written so it "
+    "still makes sense months later."
+)
+
+
+def remember_fact(text: object, category: object = "fact") -> dict | None:
+    """Create a memory entry and mirror it into the second-brain notes.
+    Returns the entry (the browser stores it in localStorage), or None."""
+    entry = make_memory_entry(text, category)
+    if entry is None:
+        return None
+    try:
+        append_note(f"[{entry['category']}] {entry['text']}", "memory")
+    except Exception:
+        pass  # browser copy is primary; notes mirror is best-effort
+    return entry
+
+
 # ---- tool registry for the LLM -------------------------------------------
 def _fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
     return {
@@ -226,6 +344,14 @@ def tool_definitions() -> list[dict]:
             {"name": {"type": "string"}}, []),
         _fn("append_note", "Save a note or fact to remember for later.",
             {"text": {"type": "string"}, "name": {"type": "string"}}, ["text"]),
+        _fn("remember",
+            "Save an important fact about the owner to long-term memory so "
+            "future conversations remember it: preferences, decisions, "
+            "people, ongoing projects, important dates. One clear fact "
+            "per call. Never save passwords or API keys.",
+            {"text": {"type": "string"},
+             "category": {"type": "string", "enum": list(MEMORY_CATEGORIES)}},
+            ["text"]),
     ]
     return tools
 
@@ -252,6 +378,11 @@ async def execute(name: str, args: dict) -> str:
             return list_notes()
         if name == "read_notes":
             return read_notes(str(args.get("name", "memory") or "memory"))
+        if name == "remember":
+            entry = remember_fact(args.get("text", ""), args.get("category", "fact"))
+            if entry is None:
+                return "Nothing to remember (empty text)."
+            return f"Remembered [{entry['category']}]: {entry['text']}"
         if name == "append_note":
             return append_note(str(args.get("text", "")), str(args.get("name", "memory") or "memory"))
         return f"Unknown or disabled tool: {name}"

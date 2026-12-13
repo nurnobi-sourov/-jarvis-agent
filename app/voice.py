@@ -33,9 +33,14 @@ Browser protocol (ours):
   JSON {"type":"audio_end"} when the mic stops;
   JSON {"type":"screen_frame","data":<base64 JPEG>} screen-share frames;
   JSON {"type":"screen_state","on":bool} when sharing starts/stops.
+- Client -> server, first frame: JSON {"type":"memories","memories":[...]}
+  long-term memory from the browser's localStorage, injected into the
+  system instruction (free hosting has no persistent disk, so the
+  browser copy is the durable one). Later {"type":"memory_update",
+  "memory":{...}} adds one mid-session.
 - Server -> client: binary frames = PCM16 24 kHz speech;
   JSON events: ready / transcript / interrupted / turn_complete / tool /
-  open_url / error / closed.
+  open_url / remember / error / closed.
 """
 import asyncio
 import base64
@@ -57,8 +62,10 @@ SYSTEM_INSTRUCTION = """You are Jarvis, a warm, capable personal AI assistant
 for your owner in Dhaka, Bangladesh. You are speaking out loud, so keep
 answers natural and fairly brief unless asked for detail. You can use tools:
 manage to-dos, fetch Bangladesh/world news, read web pages, check the time,
-and read/save second-brain notes (your long-term memory — check them when
-the owner refers to something from before, and save important facts).
+and read/save second-brain notes.
+{memory}
+{memory_instruction}
+Greet the owner warmly, using remembered context when it fits naturally.
 You can also open web pages in the owner's browser with the open_url tool
 (e.g. when they say "YouTube open করো" / "open YouTube").
 Screen sharing: the owner can share their screen from the dashboard
@@ -125,7 +132,8 @@ def _gemini_tools() -> list[dict]:
 
 
 def _setup_message(settings: dict, resumption_handle: str | None,
-                   include_language_code: bool = True) -> dict:
+                   include_language_code: bool = True,
+                   memories: list | None = None) -> dict:
     language = settings.get("language", "auto")
     speech = {
         "voiceConfig": {
@@ -143,7 +151,9 @@ def _setup_message(settings: dict, resumption_handle: str | None,
         },
         "systemInstruction": {
             "parts": [{"text": SYSTEM_INSTRUCTION.format(
-                language=config.language_instruction(language))}]
+                language=config.language_instruction(language),
+                memory=tools.memory_context(memories),
+                memory_instruction=tools.MEMORY_INSTRUCTION)}]
         },
         "inputAudioTranscription": {},
         "outputAudioTranscription": {},
@@ -177,7 +187,19 @@ async def handle_voice(ws: WebSocket) -> None:
         return
 
     settings = db.get_settings()
-    state = {"handle": None, "closed": False}
+    state = {"handle": None, "closed": False, "memories": []}
+    # The browser sends its localStorage memories as the first frame so
+    # they can be injected into the Gemini setup. Wait briefly for it;
+    # older clients that never send it just start with empty memory.
+    try:
+        first = await asyncio.wait_for(ws.receive(), timeout=3)
+        if first["type"] == "websocket.disconnect":
+            return
+        payload = json.loads(first.get("text") or "{}")
+        if payload.get("type") == "memories":
+            state["memories"] = tools.sanitize_memories(payload.get("memories"))
+    except Exception:
+        pass
     try:
         await _run_session(ws, settings, state)
     except WebSocketDisconnect:
@@ -213,7 +235,8 @@ async def _run_session(ws: WebSocket, settings: dict, state: dict) -> None:
             raise
         async with upstream:
             await upstream.send(json.dumps(
-                _setup_message(settings, state["handle"], include_language_code)))
+                _setup_message(settings, state["handle"], include_language_code,
+                               state.get("memories"))))
             # Wait for setupComplete (or an early close = setup rejected).
             try:
                 first = await asyncio.wait_for(upstream.recv(), timeout=20)
@@ -295,6 +318,14 @@ async def _relay(ws: WebSocket, upstream, state: dict) -> bool:
                     )
                     await upstream.send(json.dumps(
                         {"realtimeInput": {"text": note}}))
+                elif payload.get("type") == "memory_update":
+                    entry = tools.make_memory_entry(
+                        (payload.get("memory") or {}).get("text"),
+                        (payload.get("memory") or {}).get("category", "fact"))
+                    if entry is not None:
+                        await upstream.send(json.dumps({"realtimeInput": {"text":
+                            "(System note: the owner just saved a new memory: "
+                            + entry["text"] + ")"}}))
                 elif payload.get("type") == "audio_end":
                     await upstream.send(json.dumps(
                         {"realtimeInput": {"audioStreamEnd": True}}))
@@ -362,6 +393,18 @@ async def _handle_tool_call(ws: WebSocket, upstream, tool_call: dict) -> None:
         args = call.get("args") or {}
         await _send_json(ws, {"type": "tool", "name": name})
         args = args if isinstance(args, dict) else {}
+        if name == "remember":
+            entry = tools.remember_fact(args.get("text", ""),
+                                        args.get("category", "fact"))
+            if entry is not None:
+                # Browser persists it in localStorage (durable on free hosting).
+                await _send_json(ws, {"type": "remember", "memory": entry})
+                responses.append({
+                    "name": name, "id": call.get("id", name),
+                    "response": {"result":
+                                 f"Remembered [{entry['category']}]: {entry['text']}"},
+                })
+                continue
         if name == "open_url":
             ok, cleaned = tools.validate_open_url(str(args.get("url", "")))
             if ok:

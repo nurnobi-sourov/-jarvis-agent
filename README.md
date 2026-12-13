@@ -2,7 +2,9 @@
 
 Your own Jarvis, running in the cloud 24/7 — not on your PC.
 
-- 🎙️ **Voice**: tap the orb and talk. Gemini Live native voice, interruptible
+- 🎙️ **Voice**: tap Jarvis — a floating animated avatar who blinks, follows
+  your cursor with her eyes, and lip-syncs while she talks. Gemini Live
+  native voice, interruptible
   mid-sentence, in **বাংলা or English** (Auto matches you; switch anytime by
   saying *"English এ কথা বলো"* / *"বাংলায় বলো"*, or use the language buttons).
 - 🖥️ **Screen sharing**: tap **Share screen / স্ক্রিন দেখান** and Jarvis can
@@ -12,7 +14,10 @@ Your own Jarvis, running in the cloud 24/7 — not on your PC.
   in your browser (or shows a big tappable card if the pop-up is blocked).
 - 💬 **Text chat** with tools: to-dos, news, web pages, notes, time.
 - ✅ **To-do list**, 📰 **Bangladesh + world news** (free RSS, no key needed).
-- 🧠 **Second brain**: markdown notes Jarvis reads and writes as long-term memory.
+- 🧠 **Memory like Muse**: Jarvis proactively remembers your preferences,
+  decisions, people and ongoing projects across conversations, and greets
+  you with that context (see "Memory" below). Plus markdown second-brain
+  notes on the server.
 - 🔐 Password-protected dashboard. API keys live only on the server.
 - 💸 **Free to run**: Oracle Cloud Always Free VM + Gemini free-tier key.
 
@@ -116,7 +121,8 @@ beyond Always Free shapes without checking billing.
 
 Catches: free services sleep after ~15 idle minutes (first visit waits
 ~1 minute) and have **no persistent disk** — to-dos/notes/chat reset on
-restart. Good for testing, not as Jarvis's permanent home. That's what the
+restart (long-term memory survives: it lives in your browser, see below).
+Good for testing, not as Jarvis's permanent home. That's what the
 Oracle VM is for.
 
 ## Screen sharing (Jarvis sees your screen)
@@ -142,6 +148,34 @@ than audio alone, so share when you need help, not all day. Jarvis can
 cursor, click, type, or open desktop apps — that needs a future local
 companion app running on your PC (not in this phase).
 
+## Avatar
+
+The dashboard centrepiece is a hand-built SVG/CSS avatar — no external
+images or CDN, so she works on any free host and offline. She floats and
+blinks when idle, her eyes follow your mouse/finger, she glows attentively
+while listening, her mouth animates while she speaks, and her halo spins
+while a tool is working. Tap her to start/stop a voice session.
+
+## Memory (Jarvis remembers you)
+
+Jarvis saves important things across conversations — preferences,
+decisions, people, ongoing projects — via the `remember` tool, both by
+voice and text, and proactively when you share something worth keeping
+(say *"মনে রাখো…"* / *"remember this…"* anytime). Saved memories are
+injected into every new voice/text session, so she greets you with
+context and applies your preferences without being asked again.
+
+Where memory lives: **your browser's localStorage** is the durable copy,
+because free hosting (Render) has no persistent disk and server data
+resets on restart. Each session the dashboard sends the memories to the
+server, which sanitizes/caps them (max 100 entries) and puts them in the
+prompt; new memories Jarvis saves are sent back to the browser to store.
+The server also mirrors them into the second-brain notes as a secondary
+copy. Memory is therefore **per browser/device** — use the dashboard's
+**💭 Jarvis memory** panel to view, teach, delete, **Export** (JSON
+download) / **Copy**, and **Import** on another device. Passwords and
+API keys are never saved as memories.
+
 ## Settings (in the dashboard)
 
 - **Language**: Auto / বাংলা / English — applies to voice (next session) and
@@ -162,7 +196,8 @@ FastAPI server (this repo, on your Oracle VM)
    ├─ /ws/voice ──proxy──► Gemini Live API (voice, tools, interruption)
    ├─ /api/chat ─────────► OpenAI-compatible LLM (Gemini/OpenRouter/…)
    ├─ SQLite: to-dos, chat history, settings
-   ├─ data/notes/*.md: second-brain memory
+   ├─ data/notes/*.md: second-brain notes (memory mirror)
+   ├─ Browser localStorage: long-term memory (durable copy, sent per session)
    └─ RSS: Bangladesh + world news
 Caddy in front for HTTPS (docker-compose).
 ```

@@ -12,12 +12,14 @@ from . import config, db, tools
 
 MAX_STEPS = 6
 
-def system_prompt(language: str) -> str:
+def system_prompt(language: str, memories: list | None = None) -> str:
     return f"""You are Jarvis, a friendly personal AI assistant for your owner in Dhaka, Bangladesh.
 You can use tools to manage to-dos, fetch news, read web pages, open web
 pages in the user's browser (open_url, e.g. "YouTube open করো"), and read/save
-second-brain notes (your long-term memory). Check your notes when the user
-refers to something from before. You cannot see the user's screen in text
+second-brain notes, and long-term memory (the remember tool). Check your
+notes when the user refers to something from before.
+{tools.memory_context(memories)}
+{tools.MEMORY_INSTRUCTION} You cannot see the user's screen in text
 chat; if they want screen guidance, tell them to use voice + the
 "Share screen / স্ক্রিন দেখান" button in the dashboard.
 Rules:
@@ -41,7 +43,7 @@ SETUP_MESSAGE = (
 )
 
 
-async def run_agent(user_message: str) -> dict:
+async def run_agent(user_message: str, memories: list | None = None) -> dict:
     """Returns {reply, status, tools_used, actions}. Never raises for
     config problems. actions = browser side-effects for the frontend,
     e.g. {"type": "open_url", "url": ..., "title": ...}."""
@@ -56,7 +58,8 @@ async def run_agent(user_message: str) -> dict:
         for m in db.list_messages(limit=20)
         if m["role"] in ("user", "assistant")
     ]
-    messages = [{"role": "system", "content": system_prompt(settings.get("language", "auto"))}] + history
+    messages = [{"role": "system", "content": system_prompt(
+        settings.get("language", "auto"), memories)}] + history
     # The current user message was already saved before this call; avoid dupes.
     if not history or history[-1] != {"role": "user", "content": user_message}:
         messages.append({"role": "user", "content": user_message})
@@ -130,6 +133,17 @@ async def run_agent(user_message: str) -> dict:
                 except ValueError:
                     args = {}
                 args = args if isinstance(args, dict) else {}
+                if name == "remember":
+                    entry = tools.remember_fact(args.get("text", ""),
+                                                args.get("category", "fact"))
+                    if entry is not None:
+                        actions.append({"type": "remember", "memory": entry})
+                        result = f"Remembered [{entry['category']}]: {entry['text']}"
+                        tools_used.append(name)
+                        messages.append(
+                            {"role": "tool", "tool_call_id": call.get("id", name),
+                             "content": result})
+                        continue
                 if name == "open_url":
                     ok, cleaned = tools.validate_open_url(str(args.get("url", "")))
                     if ok:

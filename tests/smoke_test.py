@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 from app.main import app
-from app import config, tools, voice
+from app import agent, config, tools, voice
 
 c = TestClient(app)
 fails = []
@@ -92,5 +92,61 @@ r = c.get("/"); check("index serves", r.status_code == 200 and "Talk to Jarvis" 
 check("index screen share UI", "Share screen / স্ক্রিন দেখান" in r.text
       and "getDisplayMedia" in r.text and "screen_frame" in r.text)
 check("index open card UI", "showOpenCard" in r.text and "open_url" in r.text)
+
+# ---- phase 3: avatar + long-term memory ----
+check("remember tool listed",
+      any(t["function"]["name"] == "remember" for t in tools.tool_definitions()))
+check("remember in live setup",
+      any(d["name"] == "remember" for d in setup["tools"][0]["functionDeclarations"]))
+entry = tools.make_memory_entry("  Owner   prefers Bengali voice  ", "preference")
+check("memory entry cleaned", entry["text"] == "Owner prefers Bengali voice"
+      and entry["category"] == "preference" and entry["id"])
+check("memory entry empty -> None", tools.make_memory_entry("   ") is None)
+check("memory bad category -> other",
+      tools.make_memory_entry("x", "bogus")["category"] == "other")
+san = tools.sanitize_memories([
+    {"text": "Lives in Dhaka", "category": "fact"},
+    {"text": "lives in dhaka"},                      # duplicate, dropped
+    "Building a Jarvis agent",                        # bare string ok
+    {"text": ""}, 42, None, {"nope": 1},              # junk dropped
+    {"text": "x" * 900},                              # capped
+])
+check("sanitize memories", len(san) == 3 and len(san[2]["text"]) == tools.MAX_MEMORY_CHARS,
+      str([m["text"][:24] for m in san]))
+check("sanitize non-list", tools.sanitize_memories("nope") == [])
+check("sanitize caps count", len(tools.sanitize_memories(
+    [{"text": f"fact {i}"} for i in range(150)])) == tools.MAX_MEMORIES)
+ctx = tools.memory_context(san)
+check("memory context injected", "Lives in Dhaka" in ctx and "Long-term memory" in ctx)
+check("memory context empty", "nothing saved yet" in tools.memory_context([]))
+out = asyncio.run(tools.execute("remember",
+    {"text": "Owner is building Jarvis", "category": "project"}))
+check("remember execute", out.startswith("Remembered [project]"), out[:80])
+r = c.get("/api/notes")
+check("remember mirrors to notes", "Owner is building Jarvis" in r.json()["content"])
+setup_mem = voice._setup_message(
+    {"language": "auto", "voice_name": "Kore", "live_model": "gemini-4-live"},
+    None, memories=[{"text": "Owner likes soft female voice", "category": "preference"}]
+)["setup"]
+instr_mem = setup_mem["systemInstruction"]["parts"][0]["text"]
+check("live instruction has memory", "soft female voice" in instr_mem
+      and "remember tool" in instr_mem)
+check("agent prompt has memory + proactive rule",
+      "soft female voice" in agent.system_prompt(
+          "auto", [{"text": "Owner likes soft female voice"}])
+      and "proactively" in agent.system_prompt("auto", []))
+r = c.post("/api/chat", json={"message": "hello",
+    "memories": [{"text": "Lives in Dhaka", "category": "fact"}]})
+check("chat accepts memories", r.status_code == 200 and "actions" in r.json(), r.text[:100])
+r = c.get("/")
+check("index avatar", 'id="orb"' in r.text and "avatar-float" in r.text
+      and "Tap to talk" in r.text and "কথা বলুন" in r.text)
+check("index avatar states", all(k in r.text for k in
+      ("@keyframes blink", "mouth-open", "#orb.speaking", "#orb.listening",
+       "#orb.thinking", "--look-x", "avatarLook")))
+check("index memory panel", all(k in r.text for k in
+      ("memoryCard", "jarvis_memories_v1", "localStorage", "memoryExport",
+       "memoryImportBtn", "loadMemories", '"memories"')))
+
 print("\n%d failures" % len(fails))
 sys.exit(1 if fails else 0)
