@@ -246,7 +246,11 @@ async def voice_ws(websocket: WebSocket):
 # ---- frontend -------------------------------------------------------------
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    # Always serve the newest dashboard (no stale cached page).
+    return FileResponse(
+        STATIC / "index.html",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/static/avatar.jpg")
