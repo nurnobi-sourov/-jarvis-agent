@@ -214,6 +214,104 @@
     #orb{margin-top:20px}
   }
   @media (prefers-reduced-motion:reduce){.ring-spin,.ring-spin-rev{animation:none}}
+
+  /* ===== one-screen fit: no page scroll on desktop ===== */
+  @media(min-width:1081px){
+    html,body{height:100dvh;overflow:hidden}
+    body{display:flex;flex-direction:column}
+    header{flex:none;width:100%;padding:6px 18px;gap:10px}
+    .logo{width:32px;height:32px;font-size:14px}
+    h1{font-size:16px} .sub{font-size:11.5px}
+    header button{padding:6px 13px;font-size:13px}
+    main{flex:1;min-height:0;width:100%;grid-template-columns:272px minmax(0,1fr) 272px;
+      grid-template-rows:minmax(0,1fr) minmax(0,1.15fr) auto;gap:12px;padding:2px 14px 12px}
+    .card{min-height:0}
+    .card.side{display:flex;flex-direction:column;overflow:hidden;padding:10px 12px}
+    .card.side h2{margin-bottom:6px}
+    .card.side .row{margin-top:8px;flex:none}
+    #todos,#news{flex:1;min-height:0;overflow-y:auto}
+    #notesView{flex:1;min-height:0;max-height:none;overflow-y:auto}
+    #memoryList{flex:1;min-height:0;max-height:none;overflow-y:auto}
+    #memoryCard>.hint{display:none}
+    .mem-actions{flex:none;margin-top:7px}
+    .mem-actions button{padding:5px 10px;font-size:12px}
+    #memoryStatus{flex:none;margin:4px 0 0}
+    #settingsCard{max-height:24dvh;overflow-y:auto}
+    /* hero fits the viewport height */
+    #voiceCard{display:flex;flex-direction:column;align-items:center;justify-content:center;
+      overflow:hidden;padding:10px 16px 12px}
+    .jarvis-title{font-size:clamp(22px,3.6dvh,38px)}
+    .jarvis-sub{font-size:12px;margin:3px 0 2px}
+    #orb{width:auto;margin-top:20px}
+    .avatar-photo-wrap{width:min(44dvh,400px)}
+    .avatar-label{margin-top:14px;padding:6px 18px;font-size:14px}
+    #statusPill{margin:6px auto 0;padding:4px 14px}
+    #voiceStatus{font-size:12.5px;min-height:0;margin-top:5px;max-width:640px}
+    #screenBtn{margin-top:7px;padding:7px 18px;font-size:13.5px}
+    #screenPreview{width:min(200px,22dvh);margin-top:6px}
+    #screenStatus{margin-top:4px;min-height:0;font-size:12.5px}
+    #openCards{max-height:12dvh;overflow-y:auto;width:100%}
+    .langRow{margin-top:7px}
+    .langRow button{padding:4px 13px;font-size:13px}
+    #transcript{width:100%;max-height:64px;margin-top:6px;font-size:12.5px}
+    /* bottom chat strip */
+    #chat{padding:9px 14px 10px;overflow:hidden}
+    #chat h2{margin-bottom:5px}
+    #messages{max-height:70px;gap:6px}
+    .msg{padding:7px 11px;font-size:13.5px}
+    #chatForm{margin-top:7px}
+    #chat .hint{margin:5px 0 0;font-size:11.5px}
+    /* slim scrollbars inside panels */
+    #todos,#news,#notesView,#memoryList,#messages,#transcript,#settingsCard{scrollbar-width:thin;scrollbar-color:#2ee6c855 transparent}
+  }
+  @media(min-width:1081px) and (max-height:780px){
+    .avatar-photo-wrap{width:min(38dvh,400px)}
+    .jarvis-title{font-size:22px}
+    #transcript{max-height:42px}
+    #messages{max-height:46px}
+    #chat .hint{display:none}
+    #voiceStatus{display:none}
+  }
+  @media(max-width:1080px){
+    header{padding:9px 14px}
+    .logo{width:34px;height:34px}
+    main{padding:2px 12px 18px;gap:12px}
+    #voiceCard{padding:14px 14px 14px}
+    .jarvis-title{font-size:clamp(22px,6vw,32px)}
+    .jarvis-sub{margin:4px 0 4px}
+    #orb{width:auto;margin-top:20px}
+    .avatar-photo-wrap{width:min(42dvh,78vw,360px)}
+    .avatar-label{margin-top:14px;padding:7px 18px;font-size:14.5px}
+    #transcript{max-height:90px}
+    #messages{max-height:180px}
+    #todos,#news{max-height:260px;overflow-y:auto}
+  }
+
+  /* ===== blended avatar: no circular frame, fades into environment ===== */
+  .avatar-photo{border:0;border-radius:0;box-shadow:none;
+    -webkit-mask-image:radial-gradient(circle at 50% 42%,#000 52%,rgba(0,0,0,.55) 64%,transparent 72%);
+            mask-image:radial-gradient(circle at 50% 42%,#000 52%,rgba(0,0,0,.55) 64%,transparent 72%)}
+  #orb.listening .avatar-photo,#orb.speaking .avatar-photo,#orb.thinking .avatar-photo{box-shadow:none}
+  .avatar-photo-wrap::before{content:"";position:absolute;inset:6% 2%;z-index:0;border-radius:50%;
+    background:radial-gradient(circle,#7b61ff38 0%,#2ee6c81f 42%,transparent 70%);
+    filter:blur(26px);pointer-events:none;transition:background .4s}
+  #orb.listening .avatar-photo-wrap::before{background:radial-gradient(circle,#2ee6c83d 0%,#2ee6c81a 45%,transparent 70%)}
+  #orb.speaking .avatar-photo-wrap::before{background:radial-gradient(circle,#ff9ecb36 0%,#7b61ff1f 48%,transparent 70%)}
+  #orb.thinking .avatar-photo-wrap::before{background:radial-gradient(circle,#ffb45430 0%,#7b61ff1a 48%,transparent 70%)}
+  /* ring floats farther out as a faint halo, not a frame on the avatar */
+  .holo-ring{inset:-17%;opacity:.5;filter:drop-shadow(0 0 10px #2ee6c833)}
+  #orb.listening .holo-ring{opacity:.75;filter:drop-shadow(0 0 16px #2ee6c866)}
+  #orb.speaking .holo-ring{opacity:.75;filter:drop-shadow(0 0 16px #ff9ecb66)}
+  #orb.thinking .holo-ring{opacity:.75;filter:drop-shadow(0 0 16px #ffb45466)}
+  /* ===== premium environment: deeper, cleaner, softer ===== */
+  body{box-shadow:inset 0 0 240px 60px #02040acc,inset 0 -120px 180px #02040a99}
+  #brainCanvas{opacity:.38}
+  .card{background:linear-gradient(160deg,#141c3866,#0a0f22a8);border:1px solid #ffffff14;
+    box-shadow:0 14px 38px #0000004d,inset 0 1px 0 #ffffff10}
+  .card.side{background:linear-gradient(160deg,#121a3460,#090e20a0)}
+  #voiceCard{background:radial-gradient(560px 440px at 50% 42%,#7b61ff14 0,transparent 65%),
+    linear-gradient(160deg,#121a3459,#090e2099);border-color:#ffffff12}
+  #chat{background:linear-gradient(160deg,#121a3459,#090e2099)}
 </style>
 </head>
 <body>
