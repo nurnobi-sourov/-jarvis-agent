@@ -249,6 +249,11 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/static/avatar.jpg")
+def avatar_image():
+    return FileResponse(STATIC / "avatar.jpg", media_type="image/jpeg")
+
+
 @app.exception_handler(404)
 def not_found(request: Request, exc: HTTPException):
     return JSONResponse({"detail": "Not found."}, status_code=404)
